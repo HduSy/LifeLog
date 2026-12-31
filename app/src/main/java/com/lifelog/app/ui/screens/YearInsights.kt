@@ -3,6 +3,8 @@ package com.lifelog.app.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +51,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -74,6 +78,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -244,7 +249,14 @@ private fun YearChartCard(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     LifeCard(contentPadding = 18.dp) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(
+            modifier = Modifier.chartSwipe(
+                chartIndex = chartIndex,
+                onSwipeNext = { if (chartIndex < YearChart.entries.lastIndex) onChartChange(chartIndex + 1) },
+                onSwipePrevious = { if (chartIndex > 0) onChartChange(chartIndex - 1) },
+            ),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Box(Modifier.weight(1f)) {
                     Row(
@@ -336,6 +348,37 @@ private fun YearChartCard(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Swipes are observed at the Initial pass so a chart's own tap detector cannot
+ * swallow a horizontal drag. Taps and vertical scrolling are left alone.
+ */
+private fun Modifier.chartSwipe(
+    chartIndex: Int,
+    onSwipeNext: () -> Unit,
+    onSwipePrevious: () -> Unit,
+): Modifier = pointerInput(chartIndex) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        var totalX = 0f
+        var totalY = 0f
+        var dragging = false
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if (!change.pressed) break
+            totalX += change.positionChange().x
+            totalY += change.positionChange().y
+            if (!dragging && abs(totalX) > 56.dp.toPx() && abs(totalX) > abs(totalY)) {
+                dragging = true
+            }
+            if (dragging) change.consume()
+        }
+        if (dragging) {
+            if (totalX < 0f) onSwipeNext() else onSwipePrevious()
         }
     }
 }

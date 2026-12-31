@@ -527,6 +527,20 @@ def build_flow(device: Device, runner: Runner) -> Callable[[], None]:
         device.wait_text("年度总览", 8)
         device.tap_desc("切换到活动时间分布")
         device.wait_text("活动时间分布", 8)
+        chart = device.wait_desc("活动时间分布图，点按扇区切换活动", 8)
+        x0, y0, x1, y1 = chart.bounds
+        center_y = (y0 + y1) // 2
+        left_x = int(x0 + (x1 - x0) * 0.25)
+        right_x = int(x1 - (x1 - x0) * 0.25)
+        device.shell("input", "swipe", str(right_x), str(center_y), str(left_x), str(center_y), "300")
+        device.wait_text("每月合计", 8)
+        device.shell("input", "swipe", str(left_x), str(center_y), str(right_x), str(center_y), "300")
+        device.wait_text("活动时间分布", 8)
+        # Dropdown chart selector
+        device.tap_text("活动时间分布")
+        device.wait_text("圆环", 8)
+        device.tap_text("圆环")
+        device.wait_text("圆环", 8)
         for title in ("每月合计", "圆环", "时段", "活动时间分布"):
             device.tap_desc("切换到" + title)
             device.wait_text(title, 8)
