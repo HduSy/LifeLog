@@ -14,7 +14,7 @@ LifeLog 是一个只属于你的时间记录 Android App：选一项活动，开
 | **活动抽屉** | **活动统计** | **专注模式** |
 | ![活动抽屉](docs/screenshots/activity-actions.png) | ![活动统计](docs/screenshots/activity-detail.png) | ![专注模式](docs/screenshots/timer-focus.png) |
 
-截图来自小米 17 Pro 真机上的实际运行，示例数据是为截图临时写入的；当前底栏只保留图标。活动统计还提供 [日志](docs/screenshots/activity-logs.png) 和 [洞察](docs/screenshots/activity-insights.png) 视图；计时页的放弃确认弹窗见 [放弃弹窗](docs/screenshots/abandon-dialog.png)；深色模式见 [docs/screenshots/dark.png](docs/screenshots/dark.png)，深色计时页见 [docs/screenshots/timer-dark.png](docs/screenshots/timer-dark.png)，干净的初始真机首页见 [docs/screenshots/phone-today.png](docs/screenshots/phone-today.png)。
+截图来自小米 17 Pro 真机上的实际运行，示例数据是为截图临时写入的；当前底栏只保留图标。活动统计还提供 [日志](docs/screenshots/activity-logs.png) 和 [洞察](docs/screenshots/activity-insights.png) 视图；年度洞察的另外三种图表见 [每月合计](docs/screenshots/insights-year-monthly.png)、[圆环](docs/screenshots/insights-year-ring.png)、[时段](docs/screenshots/insights-year-hours.png)；计时页的放弃确认弹窗见 [放弃弹窗](docs/screenshots/abandon-dialog.png)；深色模式见 [docs/screenshots/dark.png](docs/screenshots/dark.png)，深色计时页见 [docs/screenshots/timer-dark.png](docs/screenshots/timer-dark.png)，干净的初始真机首页见 [docs/screenshots/phone-today.png](docs/screenshots/phone-today.png)。
 
 ## UI 控件库选项
 
@@ -30,7 +30,7 @@ LifeLog 是一个只属于你的时间记录 Android App：选一项活动，开
 - **手动补记 / 编辑**：选择活动，修改开始、结束的日期与时间，填写备注和心情；可删除记录。
 - **目标**：每日、每周、每月目标，支持「达成目标」或「不超过上限」；连续达成天数会出现在活动卡片和洞察里。
 - **今日**：今日总时长、进行中的计时、快速开始、今日目标进度和今天的时间线。
-- **洞察**：日 / 周 / 月切换，总时长、记录数、日均、占比环图、柱状趋势、活动分布。
+- **洞察**：日 / 周 / 月 / 年切换；年视图提供活动时间分布、每月合计、圆环、时段四种可点按切换的图表，点按扇区、月份、小时会更新下方明细；日 / 周 / 月保留总时长、记录数、日均、占比环图、柱状趋势与活动分布。
 - **日历**：按月回看每天有没有记录，点选任意一天查看时间线并补记。
 - **外观**：浅色、深色、跟随系统；计时页随主题切换；Quicksand + Rubik 字体；底部导航仅保留图标；分段控件、开关与底栏状态即时切换，不加颜色渐变动画。
 - **备份**：导出 / 导入完整的 JSON 备份，换手机时可以把活动和历史一起带走。
@@ -101,7 +101,7 @@ LifeLog 会预置几个容易上手的示例：分类「健康 / 学习 / 工作
 - `./gradlew :app:assembleRelease`：通过，生成可安装的 `app/build/outputs/apk/release/app-release.apk`。
 - Android 15 / API 35 模拟器（Pixel 6）上使用 release 包走通：首次启动预置数据 → 正计时 / 倒计时 → 暂停 / 继续 / 结束 → 从通知栏暂停、继续、结束 → 倒计时自动结束并写入日志 → 进程重启后计时续接 → 手动补记 → 活动编辑、归档入口、图标选择（嵌套底部弹层 + 搜索） → 洞察（日 / 周 / 月） → 日历 → 深色模式 → 备份导出与导入。
 - **小米 17 Pro 真机安装成功**：`dist/LifeLog-1.0.0.apk` 通过 USB 安装（`INSTALL_FAILED_USER_RESTRICTED` 时在开发者选项打开“USB安装”后通过），在 Android 17 / HyperOS 上启动正常，并确认前台计时服务与常驻通知能正常工作；测试完成后已清除测试记录，App 留在未登录、零记录的新手状态。
-- **小米 17 Pro 真机自动化测试 16 / 16 通过**：`scripts/device_e2e.py` 用 ADB + UIAutomator 驱动已安装的 release 包，耗时 275.6 秒，覆盖首页、活动抽屉、秒表 / 倒计时 / 番茄钟入口、心情与全屏专注模式、通知状态、暂停 / 继续、结束写入、底部悬浮栏完成、放弃不写记录、手动补记、活动统计与心情、活动图标搜索、洞察、日历、设置与数据清理；本次运行基于新增功能后的 release 构建。报告见 [docs/test-reports/xiaomi-device-e2e.md](docs/test-reports/xiaomi-device-e2e.md)。
+- **小米 17 Pro 真机自动化测试 17 / 17 通过**：`scripts/device_e2e.py` 用 ADB + UIAutomator 驱动已安装的 release 包，耗时 335.3 秒，覆盖首页、活动抽屉、秒表 / 倒计时 / 番茄钟入口、心情与全屏专注模式、通知状态、暂停 / 继续、结束写入、底部悬浮栏完成、放弃不写记录、手动补记、活动统计与心情、活动图标搜索、年度图表切换与月份点选、洞察、日历、设置与数据清理；本次运行基于新增功能后的 release 构建。报告见 [docs/test-reports/xiaomi-device-e2e.md](docs/test-reports/xiaomi-device-e2e.md)。
 
 这些是自动化执行与手工点按的运行记录。
 
@@ -113,7 +113,7 @@ LifeLog 会预置几个容易上手的示例：分类「健康 / 学习 / 工作
 python3 scripts/device_e2e.py --serial <设备序列号> --apk dist/LifeLog-1.0.0.apk
 ```
 
-脚本会安装包、清理旧数据、依次执行 16 个步骤、生成 JSON 报告，并在最后清空测试数据、把手机留在干净的“今天”页面。它使用 release APK，不需要 debuggable 构建。
+脚本会安装包、清理旧数据、依次执行 17 个步骤、生成 JSON 报告，并在最后清空测试数据、把手机留在干净的“今天”页面。它使用 release APK，不需要 debuggable 构建。
 
 ### 小米 / HyperOS 安装提示
 
@@ -138,7 +138,7 @@ reverse/            Timelog 逆向分析与证据
 
 LifeLog 保留了这个使用场景里最有价值的部分：活动 / 图标、分类、目标、计时、时间线、洞察、日历，以及那套「选图标」的交互。它没有复制 Timelog 的 Dart 代码、资源或 UI 布局，而是用 Kotlin / Compose 重写了一套自己的界面和数据层。
 
-Timelog 里与个人核心体验关系不大的部分没有纳入第一版：任务与心情、提醒、桌面小组件、Wear OS、环境音、订阅 / 付费墙，以及多端同步。详细对照见逆向报告。
+Timelog 里与个人核心体验关系不大的部分没有纳入第一版：任务、提醒、桌面小组件、Wear OS、环境音、订阅 / 付费墙，以及多端同步。详细对照见逆向报告。
 
 ## 第三方组件
 

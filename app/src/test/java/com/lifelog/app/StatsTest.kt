@@ -7,10 +7,14 @@ import com.lifelog.app.data.GoalPeriod
 import com.lifelog.app.data.LogEntry
 import com.lifelog.app.data.TimerMode
 import com.lifelog.app.util.currentStreak
+import com.lifelog.app.util.calendarMonthRange
+import com.lifelog.app.util.calendarYearRange
 import com.lifelog.app.util.dayRange
 import com.lifelog.app.util.formatDuration
 import com.lifelog.app.util.formatGoalMinutes
 import com.lifelog.app.util.formatTimer
+import com.lifelog.app.util.hourOfDayBuckets
+import com.lifelog.app.util.PeriodRange
 import com.lifelog.app.util.periodRange
 import com.lifelog.app.util.progressForActivity
 import com.lifelog.app.util.totalForActivity
@@ -49,6 +53,45 @@ class StatsTest {
         assertEquals(ms(2027, 1, 4), monday.endMs)
         assertEquals(ms(2026, 12, 27), sunday.startMs)
         assertEquals(ms(2027, 1, 3), sunday.endMs)
+    }
+
+    @Test
+    fun calendarRanges_coverWholeYearAndMonth() {
+        val year = calendarYearRange(ms(2026, 12, 31, 12), zone)
+        assertEquals(ms(2026, 1, 1), year.startMs)
+        assertEquals(ms(2027, 1, 1), year.endMs)
+
+        val december = calendarMonthRange(2026, 12, zone)
+        assertEquals(ms(2026, 12, 1), december.startMs)
+        assertEquals(ms(2027, 1, 1), december.endMs)
+    }
+
+    @Test
+    fun hourBuckets_splitSessionsAcrossHoursAndMidnight() {
+        val range = PeriodRange(ms(2026, 12, 31), ms(2027, 1, 2))
+        val late = log(1, 4, ms(2026, 12, 31, 23, 30), 60)
+        val buckets = hourOfDayBuckets(listOf(late), null, 0L, range, zone)
+
+        assertEquals(30 * 60_000L, buckets[23].totalMs)
+        assertEquals(30 * 60_000L, buckets[0].totalMs)
+        assertEquals(30 * 60_000L, buckets[23].byActivity.getValue(4L))
+        assertEquals(0L, buckets[1].totalMs)
+    }
+
+    @Test
+    fun hourBuckets_includeRunningTimerAndIgnorePomodoroBreaks() {
+        val start = ms(2026, 12, 31, 10, 30)
+        val range = calendarYearRange(start, zone)
+        val running = ActiveTimer(activityId = 1, startedAtMs = start, sessionStartMs = start)
+        val buckets = hourOfDayBuckets(emptyList(), running, start + 45 * 60_000L, range, zone)
+
+        assertEquals(30 * 60_000L, buckets[10].totalMs)
+        assertEquals(15 * 60_000L, buckets[11].totalMs)
+        assertEquals(45 * 60_000L, buckets[10].byActivity.getValue(1L) + buckets[11].byActivity.getValue(1L))
+
+        val breakTimer = running.copy(mode = TimerMode.POMODORO, pomodoroBreak = true)
+        val breakBuckets = hourOfDayBuckets(emptyList(), breakTimer, start + 45 * 60_000L, range, zone)
+        assertEquals(0L, breakBuckets.sumOf { it.totalMs })
     }
 
     @Test

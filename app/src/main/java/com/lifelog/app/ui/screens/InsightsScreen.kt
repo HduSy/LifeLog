@@ -70,6 +70,7 @@ import com.lifelog.app.util.formatWeekdayShort
 import com.lifelog.app.util.formatYearMonth
 import com.lifelog.app.util.logsInRange
 import com.lifelog.app.util.periodRange
+import com.lifelog.app.util.calendarYearRange
 import com.lifelog.app.util.progressForActivity
 import com.lifelog.app.util.today
 import java.time.LocalDate
@@ -77,8 +78,15 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.ceil
 
-private enum class InsightPeriod(val label: String, val goalPeriod: GoalPeriod) {
-    DAY("日", GoalPeriod.DAILY), WEEK("周", GoalPeriod.WEEKLY), MONTH("月", GoalPeriod.MONTHLY);
+private enum class InsightPeriod(val label: String) {
+    DAY("日"), WEEK("周"), MONTH("月"), YEAR("年");
+}
+
+private fun InsightPeriod.rangeFor(anchorMs: Long, weekStartsMonday: Boolean, zone: ZoneId): PeriodRange = when (this) {
+    InsightPeriod.DAY -> periodRange(GoalPeriod.DAILY, anchorMs, weekStartsMonday, zone)!!
+    InsightPeriod.WEEK -> periodRange(GoalPeriod.WEEKLY, anchorMs, weekStartsMonday, zone)!!
+    InsightPeriod.MONTH -> periodRange(GoalPeriod.MONTHLY, anchorMs, weekStartsMonday, zone)!!
+    InsightPeriod.YEAR -> calendarYearRange(anchorMs, zone)
 }
 
 private data class BarDatum(val label: String, val valueMs: Long, val highlight: Boolean)
@@ -95,8 +103,8 @@ fun InsightsScreen(
     var anchorMs by rememberSaveable { mutableLongStateOf(now) }
     val period = InsightPeriod.entries[periodIndex]
     val zone = ZoneId.systemDefault()
-    val currentRange = periodRange(period.goalPeriod, now, ui.settings.weekStartsMonday, zone)!!
-    val range = periodRange(period.goalPeriod, anchorMs, ui.settings.weekStartsMonday, zone)!!
+    val currentRange = period.rangeFor(now, ui.settings.weekStartsMonday, zone)
+    val range = period.rangeFor(anchorMs, ui.settings.weekStartsMonday, zone)
     val active = ui.data.activeTimer
     val periodLogs = logsInRange(ui.data.logs, range)
     val total = periodLogs.sumOf { it.durationMs.coerceAtLeast(0L) } + activeMsInRange(active, now, range)
@@ -138,6 +146,7 @@ fun InsightsScreen(
                 BarDatum("${from.dayOfMonth}-${to.dayOfMonth}", sum, today in from..to && today.monthValue == from.monthValue)
             }
         }
+        InsightPeriod.YEAR -> emptyList()
     }
     val chartAverage = if (bars.isEmpty()) 0L else bars.sumOf { it.valueMs } / bars.size
 
@@ -192,6 +201,7 @@ fun InsightsScreen(
             }
         }
 
+        if (period != InsightPeriod.YEAR) {
         item {
             LifeCard(contentPadding = 20.dp, shape = RoundedCornerShape(28.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -243,8 +253,24 @@ fun InsightsScreen(
                 }
             }
         }
+        }
 
-        if (sortedTotals.isNotEmpty()) {
+        if (period == InsightPeriod.YEAR) {
+            item {
+                YearInsights(
+                    ui = ui,
+                    range = range,
+                    totalMs = total,
+                    sessions = sessions,
+                    activeDays = activeDays(periodLogs, range, zone),
+                    sortedTotals = sortedTotals,
+                    nowMs = now,
+                    onOpenActivityDetail = onOpenActivityDetail,
+                )
+            }
+        }
+
+        if (period != InsightPeriod.YEAR && sortedTotals.isNotEmpty()) {
             item {
                 SectionHeader(title = "活动分布")
             }
@@ -416,6 +442,7 @@ private fun periodTitle(period: InsightPeriod, range: PeriodRange, currentRange:
             date == currentStart.minusMonths(1) -> "上月"
             else -> formatYearMonth(date)
         }
+        InsightPeriod.YEAR -> if (date.year == currentStart.year) "今年" else "${date.year}年"
     }
 }
 
@@ -426,5 +453,6 @@ private fun periodSubtitle(period: InsightPeriod, range: PeriodRange, zone: Zone
         InsightPeriod.DAY -> formatFullDay(start)
         InsightPeriod.WEEK -> "${formatMonthDay(start)} – ${formatMonthDay(end)}"
         InsightPeriod.MONTH -> formatYearMonth(start)
+        InsightPeriod.YEAR -> "1月 – 12月"
     }
 }

@@ -11,6 +11,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import kotlin.math.roundToLong
@@ -18,6 +19,8 @@ import kotlin.math.roundToLong
 data class PeriodRange(val startMs: Long, val endMs: Long)
 
 data class DayTotal(val date: LocalDate, val totalMs: Long, val sessions: Int)
+
+data class HourBucket(val totalMs: Long, val byActivity: Map<Long, Long>)
 
 data class GoalProgress(
     val range: PeriodRange,
@@ -54,6 +57,23 @@ fun periodRange(period: GoalPeriod, nowMs: Long, weekStartsMonday: Boolean, zone
             PeriodRange(start, startDate.plusMonths(1).atStartOfDay(zone).toInstant().toEpochMilli())
         }
     }
+}
+
+fun calendarYearRange(nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): PeriodRange {
+    val date = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+    val startDate = LocalDate.of(date.year, 1, 1)
+    return PeriodRange(
+        startDate.atStartOfDay(zone).toInstant().toEpochMilli(),
+        startDate.plusYears(1).atStartOfDay(zone).toInstant().toEpochMilli(),
+    )
+}
+
+fun calendarMonthRange(year: Int, month: Int, zone: ZoneId = ZoneId.systemDefault()): PeriodRange {
+    val startDate = LocalDate.of(year, month, 1)
+    return PeriodRange(
+        startDate.atStartOfDay(zone).toInstant().toEpochMilli(),
+        startDate.plusMonths(1).atStartOfDay(zone).toInstant().toEpochMilli(),
+    )
 }
 
 fun dayRange(date: LocalDate, zone: ZoneId = ZoneId.systemDefault()): PeriodRange {
@@ -113,6 +133,57 @@ fun activityTotals(logs: List<LogEntry>, range: PeriodRange): Map<Long, Long> {
     return logsInRange(logs, range)
         .groupBy { it.activityId }
         .mapValues { (_, entries) -> entries.sumOf { it.durationMs.coerceAtLeast(0L) } }
+}
+
+/** Activity totals for a range, including a running timer that started inside it. */
+fun activityTotalsIncludingActive(
+    logs: List<LogEntry>,
+    activeTimer: ActiveTimer?,
+    nowMs: Long,
+    range: PeriodRange,
+): Map<Long, Long> {
+    val totals = activityTotals(logs, range).toMutableMap()
+    if (activeTimer != null) {
+        val live = activeMsInRange(activeTimer, nowMs, range)
+        if (live > 0L) totals.merge(activeTimer.activityId, live, Long::plus)
+    }
+    return totals
+}
+
+/**
+ * Splits each session into local hour-of-day buckets. A session crossing an
+ * hour boundary contributes its real duration to each hour it touched.
+ */
+fun hourOfDayBuckets(
+    logs: List<LogEntry>,
+    activeTimer: ActiveTimer?,
+    nowMs: Long,
+    range: PeriodRange,
+    zone: ZoneId = ZoneId.systemDefault(),
+): List<HourBucket> {
+    val buckets = Array(24) { mutableMapOf<Long, Long>() }
+
+    fun add(activityId: Long, startMs: Long, endMs: Long) {
+        var cursor = maxOf(startMs, range.startMs)
+        val end = minOf(endMs, range.endMs)
+        while (cursor < end) {
+            val zoned = Instant.ofEpochMilli(cursor).atZone(zone)
+            val nextHour = zoned.truncatedTo(ChronoUnit.HOURS).plusHours(1).toInstant().toEpochMilli()
+            val segmentEnd = minOf(end, nextHour)
+            buckets[zoned.hour].merge(activityId, segmentEnd - cursor, Long::plus)
+            cursor = segmentEnd
+        }
+    }
+
+    logsInRange(logs, range).forEach { entry ->
+        val duration = entry.durationMs.coerceAtLeast(0L)
+        if (duration > 0L) add(entry.activityId, entry.startMs, entry.startMs + duration)
+    }
+    if (activeTimer != null && activeTimer.tracksActivity) {
+        val live = activeMsInRange(activeTimer, nowMs, range)
+        if (live > 0L) add(activeTimer.activityId, activeTimer.sessionStartMs, activeTimer.sessionStartMs + live)
+    }
+    return buckets.map { HourBucket(it.values.sum(), it.toMap()) }
 }
 
 fun sumByActivity(logs: List<LogEntry>): Long = logs.sumOf { it.durationMs.coerceAtLeast(0L) }

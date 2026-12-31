@@ -521,6 +521,20 @@ def build_flow(device: Device, runner: Runner) -> Callable[[], None]:
         device.scroll_until_text("活动分布", 4)
         device.scroll_until_text("运动", 3)
 
+    def inspect_year_insights() -> None:
+        device.scroll_to_top()
+        device.tap_text("年")
+        device.wait_text("年度总览", 8)
+        device.tap_desc("切换到活动时间分布")
+        device.wait_text("活动时间分布", 8)
+        for title in ("每月合计", "圆环", "时段", "活动时间分布"):
+            device.tap_desc("切换到" + title)
+            device.wait_text(title, 8)
+        device.tap_desc("切换到每月合计")
+        device.wait_text("每月合计", 8)
+        device.tap_desc("选择11月")
+        device.wait_text("%d年11月" % datetime.now().year, 8, contains=True)
+
     def inspect_calendar() -> None:
         device.tap_bottom_tab("日历")
         device.wait_text("每一天，都有迹可循", 8)
@@ -561,6 +575,7 @@ def build_flow(device: Device, runner: Runner) -> Callable[[], None]:
         runner.step("Finish a stopwatch from the new bottom bar", finish_from_bottom_bar)
         runner.step("Edit activity and search/select a coffee icon, then discard", inspect_activity_icons)
         runner.step("Open Insights and find the activity distribution", inspect_insights)
+        runner.step("Switch year chart views and select a month", inspect_year_insights)
         runner.step("Open Calendar and find the selected day", inspect_calendar)
         runner.step("Open Settings and close it", inspect_settings)
         runner.step("Clear test data and leave a clean Today screen", finish)
