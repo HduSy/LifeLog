@@ -1,34 +1,34 @@
 # LifeLog 小米真机自动化测试报告
 
-- 运行时间：2026-12-31 17:23–17:29（Asia/Shanghai）
+- 运行时间：2026-12-31 17:41–17:48（Asia/Shanghai）
 - 设备：Xiaomi 25098PN5AC（小米 17 Pro），Android 17 / SDK 37，arm64-v8a，1220×2656
 - 被测包：<code>dist/LifeLog-1.0.0.apk</code>
-- APK SHA-256：<code>0b076b0a41ead4213c1b5c0b440df9f8b6a3331f54c68897d48995efd29775f4</code>
+- APK SHA-256：<code>b8bf311ac9bd10883da57b274f58adcc01f44533c1c44bead9a015a449f0b1d1</code>
 - 方式：ADB + UIAutomator 驱动已安装的 release 包，不依赖 debuggable 构建
 - 命令：python3 scripts/device_e2e.py --serial 10968454 --apk dist/LifeLog-1.0.0.apk
-- 结果：**18 / 18 步通过，384.1 秒**
+- 结果：**18 / 18 步通过，384.3 秒**
 - 机器可读结果：<code>docs/test-reports/xiaomi-device-e2e.json</code>
-- 被测构建：全 App 动效优化（启动/页面/标签/计时器转场、计时环与进度插值、年度图表与日历月切换、列表动画、分段与底栏按压反馈）、首页活动拖拽排序（Reorderable 3.1.0）、活动抽屉、按活动统计页、年洞察四种图表、心情选择、全屏专注模式、番茄钟阶段切换、计时页放弃确认弹窗
+- 被测构建：全 App 动效优化（启动/页面/标签/计时器转场、计时环与进度插值、年度图表与日历月切换、列表动画、分段与底栏按压反馈）、年度图表下拉箭头紧跟标题文字、首页活动拖拽排序（Reorderable 3.1.0）、活动抽屉、按活动统计页、年洞察四种图表、心情选择、全屏专注模式、番茄钟阶段切换、计时页放弃确认弹窗
 
 | # | 步骤 | 结果 | 用时 |
 | --- | --- | --- | --- |
 | 1 | Fresh install starts on Today with seeded activities | 通过 | 4.4s |
-| 2 | Open reading timer setup | 通过 | 12.3s |
+| 2 | Open reading timer setup | 通过 | 12.2s |
 | 3 | Start stopwatch, foreground service and notification | 通过 | 7.4s |
-| 4 | Record mood and enter full-screen focus mode | 通过 | 18.2s |
-| 5 | Pause and resume from the timer screen | 通过 | 10.3s |
-| 6 | Leave timer running, finish from Today, save one log | 通过 | 8.2s |
-| 7 | Add a 45-minute manual log for another activity | 通过 | 26.5s |
-| 8 | Open activity statistics and verify the saved mood | 通过 | 26.7s |
+| 4 | Record mood and enter full-screen focus mode | 通过 | 18.1s |
+| 5 | Pause and resume from the timer screen | 通过 | 10.4s |
+| 6 | Leave timer running, finish from Today, save one log | 通过 | 8.3s |
+| 7 | Add a 45-minute manual log for another activity | 通过 | 26.6s |
+| 8 | Open activity statistics and verify the saved mood | 通过 | 26.8s |
 | 9 | Abandon a short stopwatch session without logging | 通过 | 29.3s |
-| 10 | Countdown and Pomodoro modes appear in the timer setup | 通过 | 30.6s |
-| 11 | Finish a stopwatch from the new bottom bar | 通过 | 23.6s |
-| 12 | Edit activity and search/select a coffee icon, then discard | 通过 | 36.5s |
+| 10 | Countdown and Pomodoro modes appear in the timer setup | 通过 | 30.7s |
+| 11 | Finish a stopwatch from the new bottom bar | 通过 | 23.5s |
+| 12 | Edit activity and search/select a coffee icon, then discard | 通过 | 36.3s |
 | 13 | Open Insights and find the activity distribution | 通过 | 14.7s |
 | 14 | Switch year chart views and select a month | 通过 | 76.3s |
-| 15 | Open Calendar and find the selected day | 通过 | 9.5s |
-| 16 | Open Settings and close it | 通过 | 14.5s |
-| 17 | Reorder home activities by dragging and verify | 通过 | 30.1s |
+| 15 | Open Calendar and find the selected day | 通过 | 9.4s |
+| 16 | Open Settings and close it | 通过 | 14.6s |
+| 17 | Reorder home activities by dragging and verify | 通过 | 30.2s |
 | 18 | Clear test data and leave a clean Today screen | 通过 | 4.8s |
 
 测试结束后 App 数据已清空、通知权限保持授权，设备停留在 LifeLog 的“今天”页面。

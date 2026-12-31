@@ -271,6 +271,7 @@ private fun YearChartCard(
                 Box(Modifier.weight(1f)) {
                     Row(
                         modifier = Modifier
+                            .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
                             .clickable(role = Role.Button) { menuExpanded = true }
                             .padding(vertical = 4.dp, horizontal = 2.dp),
@@ -284,7 +285,7 @@ private fun YearChartCard(
                             color = lifeLogColors().textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                         Icon(Icons.Outlined.ArrowDropDown, contentDescription = null, tint = lifeLogColors().textSecondary, modifier = Modifier.size(19.dp))
                     }
