@@ -10,85 +10,85 @@
     "abi": "arm64-v8a",
     "resolution": "1220x2656"
   },
-  "startedAt": "2026-12-31T08:41:47.986171+00:00",
-  "finishedAt": "2026-12-31T08:48:07.759630+00:00",
-  "durationSeconds": 379.8,
+  "startedAt": "2026-12-31T08:56:14.852357+00:00",
+  "finishedAt": "2026-12-31T09:02:39.437456+00:00",
+  "durationSeconds": 384.6,
   "result": "passed",
   "steps": [
     {
       "name": "Fresh install starts on Today with seeded activities",
       "status": "passed",
-      "seconds": 4.3
+      "seconds": 4.4
     },
     {
       "name": "Open reading timer setup",
       "status": "passed",
-      "seconds": 12.1
+      "seconds": 12.3
     },
     {
       "name": "Start stopwatch, foreground service and notification",
       "status": "passed",
-      "seconds": 7.4
+      "seconds": 7.5
     },
     {
       "name": "Record mood and enter full-screen focus mode",
       "status": "passed",
-      "seconds": 17.9
+      "seconds": 18.2
     },
     {
       "name": "Pause and resume from the timer screen",
       "status": "passed",
-      "seconds": 10.2
+      "seconds": 10.3
     },
     {
       "name": "Leave timer running, finish from Today, save one log",
       "status": "passed",
-      "seconds": 8.1
+      "seconds": 8.2
     },
     {
       "name": "Add a 45-minute manual log for another activity",
       "status": "passed",
-      "seconds": 26.2
+      "seconds": 26.5
     },
     {
       "name": "Open activity statistics and verify the saved mood",
       "status": "passed",
-      "seconds": 26.4
+      "seconds": 26.7
     },
     {
       "name": "Abandon a short stopwatch session without logging",
       "status": "passed",
-      "seconds": 28.9
+      "seconds": 29.2
     },
     {
       "name": "Countdown and Pomodoro modes appear in the timer setup",
       "status": "passed",
-      "seconds": 30.2
+      "seconds": 30.7
     },
     {
       "name": "Finish a stopwatch from the new bottom bar",
       "status": "passed",
-      "seconds": 23.2
+      "seconds": 23.5
     },
     {
       "name": "Edit activity and search/select a coffee icon, then discard",
       "status": "passed",
-      "seconds": 35.9
+      "seconds": 36.2
     },
     {
       "name": "Open Insights and find the activity distribution",
       "status": "passed",
-      "seconds": 14.5
+      "seconds": 14.7
     },
     {
       "name": "Switch year chart views and select a month",
       "status": "passed",
-      "seconds": 75.8
+      "seconds": 77.1
     },
     {
       "name": "Open Calendar and find the selected day",
       "status": "passed",
-      "seconds": 9.3
+      "seconds": 9.5
     },
     {
       "name": "Open Settings and close it",
@@ -98,14 +98,14 @@
     {
       "name": "Reorder home activities by dragging and verify",
       "status": "passed",
-      "seconds": 29.9
+      "seconds": 30.3
     },
     {
       "name": "Clear test data and leave a clean Today screen",
       "status": "passed",
-      "seconds": 4.8
+      "seconds": 4.7
     }
   ],
   "apk": "dist/LifeLog-1.0.0.apk",
-  "apkSha256": "6a3acf56ef743da7635cf258148b2fba438c1de553d6de9299012784a3ce444f"
+  "apkSha256": "e236403bc41e31ce13a23ddefb09f0e9fa8f17bdb9dcda5002d0cf0835c570f0"
 }

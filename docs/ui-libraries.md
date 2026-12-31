@@ -9,6 +9,7 @@ LifeLog 的界面是 **Jetpack Compose**，底层组件与主题来自 **Materia
 - Kotlin 2.0.21，Compose BOM 2024.12.01（Material3 1.3.1）
 - 不是 XML / View 体系的 Material Components
 - 默认的 `Button`、`OutlinedButton`、`ModalBottomSheet`、输入框等来自 M3；LifeLog 的颜色、字体、圆角、底栏、分段控件、开关、卡片是自定义的
+- 活动排序页的拖拽与位移动画使用 **Reorderable 3.1.0**（Apache-2.0，[GitHub](https://github.com/Calvin-LL/Reorderable)）：基于 `LazyColumn` 的 `animateItem` 与拖拽手柄，支持自动滚动，替代了手写的拖拽坐标逻辑
 
 因此“换一组 UI 控件”有两种规模：**保留 Compose 换设计系统**，或**换整个 UI 技术栈（重写界面）**。
 
