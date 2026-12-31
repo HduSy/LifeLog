@@ -410,8 +410,8 @@ def build_flow(device: Device, runner: Runner) -> Callable[[], None]:
         device.tap_text("开心")
         device.wait_text("心情 · 开心", 8)
         device.tap_text("专注")
-        device.wait_text("专注模式", 8)
-        device.tap_desc("退出专注")
+        device.wait_desc("专注模式", 8)
+        device.press_back()
         device.wait_text("心情 · 开心", 8)
 
     def pause_and_resume() -> None:
@@ -550,8 +550,8 @@ def build_flow(device: Device, runner: Runner) -> Callable[[], None]:
     def flow() -> None:
         runner.step("Fresh install starts on Today with seeded activities", assert_fresh_home)
         runner.step("Open reading timer setup", open_timer)
-        runner.step("Choose mood and focus mode before starting", choose_mood_and_focus)
         runner.step("Start stopwatch, foreground service and notification", start_stopwatch)
+        runner.step("Record mood and enter full-screen focus mode", choose_mood_and_focus)
         runner.step("Pause and resume from the timer screen", pause_and_resume)
         runner.step("Leave timer running, finish from Today, save one log", leave_and_finish)
         runner.step("Add a 45-minute manual log for another activity", add_manual_log)

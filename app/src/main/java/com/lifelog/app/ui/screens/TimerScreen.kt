@@ -71,11 +71,16 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.lifelog.app.data.GoalKind
 import com.lifelog.app.data.Mood
 import com.lifelog.app.data.TimerMode
@@ -124,8 +129,9 @@ fun TimerScreen(
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val darkTheme = isLifeLogDarkTheme()
 
-    KeepScreenOn(enabled = ui.settings.keepScreenOn && timer != null)
+    KeepScreenOn(enabled = (ui.settings.keepScreenOn && timer != null) || focusMode)
     BackHandler(enabled = focusMode) { focusMode = false }
+    FocusSystemBars(enabled = focusMode)
 
     val background = if (darkTheme) {
         Brush.verticalGradient(listOf(TimerDarkTop, TimerDarkBottom))
@@ -189,6 +195,42 @@ fun TimerScreen(
             else -> "已计时 ${formatDuration(elapsed)}"
         }
         val scrollState = rememberScrollState()
+
+        if (showDiscardConfirm && timer != null) {
+            AlertDialog(
+                onDismissRequest = { showDiscardConfirm = false },
+                title = { Text("丢弃这次计时？", style = MaterialTheme.typography.titleLarge) },
+                text = { Text("当前 ${formatTimer(if (timer.mode == TimerMode.STOPWATCH) elapsed else (remaining ?: 0L))} 不会保存成记录。", style = MaterialTheme.typography.bodyMedium) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showDiscardConfirm = false
+                        onDiscard()
+                    }) { Text("丢弃", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDiscardConfirm = false }) { Text("继续计时") }
+                },
+                shape = RoundedCornerShape(26.dp),
+                containerColor = MaterialTheme.colorScheme.surface,
+            )
+        }
+
+        // Focus mode is intentionally a different, near-empty screen: pure black,
+        // no header, no goal card, no chrome, and the system bars hidden.
+        if (focusMode && timer != null) {
+            FocusTimerContent(
+                activity = activity,
+                primaryText = primaryText,
+                ringRatio = ringRatio,
+                accent = accent,
+                paused = timer.paused,
+                onDiscard = { showDiscardConfirm = true },
+                onPause = onPause,
+                onResume = onResume,
+                onFinish = onFinish,
+            )
+            return@Box
+        }
 
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
             TimerHeader(
@@ -272,14 +314,16 @@ fun TimerScreen(
                         Spacer(Modifier.height(14.dp))
                     }
 
-                    QuickActionsRow(
-                        mood = Mood.fromKey(displayedMood),
-                        onMoodClick = { showMoodSheet = true },
-                        onFocusClick = { focusMode = true },
-                        controlSurface = controlSurface,
-                        foreground = foreground,
-                        accent = accent,
-                    )
+                    if (timer != null) {
+                        QuickActionsRow(
+                            mood = Mood.fromKey(displayedMood),
+                            onMoodClick = { showMoodSheet = true },
+                            onFocusClick = { focusMode = true },
+                            controlSurface = controlSurface,
+                            foreground = foreground,
+                            accent = accent,
+                        )
+                    }
                 }
             }
         }
@@ -318,23 +362,122 @@ fun TimerScreen(
             )
         }
 
-        if (showDiscardConfirm && timer != null) {
-            AlertDialog(
-                onDismissRequest = { showDiscardConfirm = false },
-                title = { Text("丢弃这次计时？", style = MaterialTheme.typography.titleLarge) },
-                text = { Text("当前 ${formatTimer(if (timer.mode == TimerMode.STOPWATCH) elapsed else (remaining ?: 0L))} 不会保存成记录。", style = MaterialTheme.typography.bodyMedium) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        showDiscardConfirm = false
-                        onDiscard()
-                    }) { Text("丢弃", color = MaterialTheme.colorScheme.error) }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showDiscardConfirm = false }) { Text("继续计时") }
-                },
-                shape = RoundedCornerShape(26.dp),
-                containerColor = MaterialTheme.colorScheme.surface,
-            )
+    }
+}
+
+@Composable
+private fun FocusTimerContent(
+    activity: com.lifelog.app.data.Activity,
+    primaryText: String,
+    ringRatio: Float,
+    accent: Color,
+    paused: Boolean,
+    onDiscard: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onFinish: () -> Unit,
+) {
+    val ringAccent = lerp(accent, Color.Black, 0.18f)
+    val ringTrack = ringAccent.copy(alpha = 0.32f)
+    val sideButton = Color(0xFF1C1C1E)
+    val centerButton = Color(0xFF2C2C2E)
+    val sideTint = Color(0xFFC7C7CC)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .semantics { contentDescription = "专注模式" },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.weight(1.72f))
+            Box(contentAlignment = Alignment.Center) {
+                TimerRing(
+                    ratio = ringRatio,
+                    accent = ringAccent,
+                    track = ringTrack,
+                    size = 296.dp,
+                    stroke = 12.dp,
+                    dim = paused,
+                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    Text(
+                        text = primaryText,
+                        style = MaterialTheme.typography.displayLarge.copy(fontSize = 64.sp, lineHeight = 70.sp),
+                        color = TimerCream,
+                        maxLines = 1,
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = ringAccent.copy(alpha = 0.26f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 5.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ActivityGlyph(activity.icon, activity.color, size = 30.dp, iconSize = 16.dp, solid = true)
+                            Text(activity.name, style = MaterialTheme.typography.labelLarge, color = TimerCream, maxLines = 1)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(32.dp),
+            ) {
+                TimerActionButton(
+                    icon = Icons.Outlined.DeleteOutline,
+                    contentDescription = "丢弃",
+                    onClick = onDiscard,
+                    size = 50.dp,
+                    background = sideButton,
+                    tint = sideTint,
+                )
+                TimerActionButton(
+                    icon = if (paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
+                    contentDescription = if (paused) "继续" else "暂停",
+                    onClick = if (paused) onResume else onPause,
+                    size = 66.dp,
+                    background = centerButton,
+                    tint = Color.White,
+                )
+                TimerActionButton(
+                    icon = Icons.Outlined.Check,
+                    contentDescription = "完成",
+                    onClick = onFinish,
+                    size = 50.dp,
+                    background = sideButton,
+                    tint = sideTint,
+                )
+            }
+            Spacer(Modifier.height(48.dp))
+        }
+    }
+}
+
+@Composable
+private fun FocusSystemBars(enabled: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(enabled) {
+        val window = view.context.findActivity()?.window
+        if (window != null) {
+            val controller = WindowCompat.getInsetsController(window, view)
+            if (enabled) {
+                controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+            } else {
+                controller.show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+        onDispose {
+            window?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.systemBars()) }
         }
     }
 }
