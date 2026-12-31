@@ -76,7 +76,7 @@ fun sessionsCount(logs: List<LogEntry>, range: PeriodRange): Int = logsInRange(l
 
 /** A running timer contributes its elapsed time to the day the session started. */
 fun activeMsInRange(timer: ActiveTimer?, nowMs: Long, range: PeriodRange): Long {
-    if (timer == null || timer.sessionStartMs < range.startMs || timer.sessionStartMs >= range.endMs) return 0L
+    if (timer == null || !timer.tracksActivity || timer.sessionStartMs < range.startMs || timer.sessionStartMs >= range.endMs) return 0L
     return timer.elapsedMs(nowMs)
 }
 

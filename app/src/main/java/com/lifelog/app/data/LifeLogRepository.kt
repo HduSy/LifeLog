@@ -99,7 +99,7 @@ class LifeLogRepository(context: Context) {
                 while (c.moveToNext()) add(readActivity(c))
             }
         }
-        val logs = db.rawQuery("SELECT id, activity_id, start_ms, end_ms, duration_ms, note FROM logs ORDER BY start_ms DESC, id DESC", null).use { c ->
+        val logs = db.rawQuery("SELECT id, activity_id, start_ms, end_ms, duration_ms, note, mood FROM logs ORDER BY start_ms DESC, id DESC", null).use { c ->
             buildList {
                 while (c.moveToNext()) add(readLog(c))
             }
@@ -128,6 +128,7 @@ class LifeLogRepository(context: Context) {
         endMs = c.getLong(3),
         durationMs = c.getLong(4),
         note = c.getString(5) ?: "",
+        mood = c.getString(6) ?: "",
     )
 
     private fun insertCategory(db: SQLiteDatabase, category: Category): Long {
@@ -219,6 +220,7 @@ class LifeLogRepository(context: Context) {
                 put("end_ms", log.endMs)
                 put("duration_ms", log.durationMs.coerceAtLeast(0L))
                 put("note", log.note.trim())
+                put("mood", log.mood)
             }
             val id = if (log.id == 0L) db.insert("logs", null, values) else {
                 db.update("logs", values, "id = ?", arrayOf(log.id.toString()))
@@ -239,20 +241,27 @@ class LifeLogRepository(context: Context) {
     // ---------------------------------------------------------------- timer
 
     /** Starts a timer only when none is active. The existing timer is returned otherwise. */
-    suspend fun startTimer(activityId: Long, mode: TimerMode, countdownMinutes: Int, nowMs: Long): ActiveTimer? = withContext(Dispatchers.IO) {
+    suspend fun startTimer(activityId: Long, mode: TimerMode, countdownMinutes: Int, nowMs: Long, mood: String = ""): ActiveTimer? = withContext(Dispatchers.IO) {
         mutex.withLock {
             _data.value.activeTimer?.let { return@withLock it }
             val activity = _data.value.activities.firstOrNull { it.id == activityId && !it.archived } ?: return@withLock null
             val minutes = countdownMinutes.coerceIn(1, 600)
+            val focusMs = minutes * 60_000L
             val timer = ActiveTimer(
                 activityId = activity.id,
                 mode = mode,
                 startedAtMs = nowMs,
                 accumulatedMs = 0L,
                 paused = false,
-                targetMs = if (mode == TimerMode.COUNTDOWN) minutes * 60_000L else null,
+                targetMs = if (mode == TimerMode.COUNTDOWN || mode == TimerMode.POMODORO) focusMs else null,
                 countdownMinutes = minutes,
                 sessionStartMs = nowMs,
+                mood = mood,
+                pomodoroRound = 1,
+                pomodoroRounds = 4,
+                pomodoroBreak = false,
+                pomodoroFocusMs = focusMs,
+                pomodoroBreakMs = 5 * 60_000L,
             )
             writeTimer(timer)
             _data.value = _data.value.copy(activeTimer = timer)
@@ -289,8 +298,14 @@ class LifeLogRepository(context: Context) {
     suspend fun finishTimer(nowMs: Long): LogEntry? = withContext(Dispatchers.IO) {
         mutex.withLock {
             val timer = _data.value.activeTimer ?: return@withLock null
+            if (timer.isPomodoroBreak) {
+                clearTimerLocked()
+                return@withLock null
+            }
             val elapsed = timer.elapsedMs(nowMs)
-            val logged = if (timer.mode == TimerMode.COUNTDOWN) elapsed.coerceAtMost(timer.targetMs ?: elapsed) else elapsed
+            val logged = if (timer.mode == TimerMode.COUNTDOWN || timer.mode == TimerMode.POMODORO) {
+                elapsed.coerceAtMost(timer.targetMs ?: elapsed)
+            } else elapsed
             if (logged < 1_000L) {
                 clearTimerLocked()
                 return@withLock null
@@ -301,21 +316,97 @@ class LifeLogRepository(context: Context) {
                 endMs = nowMs.coerceAtLeast(timer.sessionStartMs),
                 durationMs = logged,
                 note = "",
+                mood = timer.mood,
             )
-            val id = helper.writableDatabase.insert("logs", null, ContentValues().apply {
-                put("activity_id", entry.activityId)
-                put("start_ms", entry.startMs)
-                put("end_ms", entry.endMs)
-                put("duration_ms", entry.durationMs)
-                put("note", entry.note)
-            })
-            val saved = entry.copy(id = id)
+            val saved = insertLogLocked(entry)
             clearTimerLocked()
-            _data.value = _data.value.copy(
-                logs = (_data.value.logs + saved).sortedWith(compareByDescending<LogEntry> { it.startMs }.thenByDescending { it.id }),
-            )
+            reloadLocked()
             saved
         }
+    }
+
+    /**
+     * Advances a finished Pomodoro phase. Focus segments are logged as they
+     * end; breaks are not. The timer service calls this from its foreground
+     * ticker so a Pomodoro can continue while the UI is not visible.
+     */
+    suspend fun advancePomodoro(nowMs: Long): PomodoroAdvance = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val timer = _data.value.activeTimer ?: return@withLock PomodoroAdvance.NONE
+            if (timer.mode != TimerMode.POMODORO || timer.paused || !timer.isFinished(nowMs)) {
+                return@withLock PomodoroAdvance.NONE
+            }
+            if (timer.pomodoroBreak) {
+                if (timer.pomodoroRound >= timer.pomodoroRounds) {
+                    clearTimerLocked()
+                    return@withLock PomodoroAdvance.SESSION_FINISHED
+                }
+                val next = timer.copy(
+                    startedAtMs = nowMs,
+                    accumulatedMs = 0L,
+                    paused = false,
+                    targetMs = timer.pomodoroFocusMs,
+                    pomodoroRound = timer.pomodoroRound + 1,
+                    pomodoroBreak = false,
+                    sessionStartMs = nowMs,
+                )
+                writeTimer(next)
+                reloadLocked()
+                return@withLock PomodoroAdvance.FOCUS_STARTED
+            }
+
+            val logged = timer.elapsedMs(nowMs).coerceAtMost(timer.pomodoroFocusMs)
+            insertLogLocked(
+                LogEntry(
+                    activityId = timer.activityId,
+                    startMs = timer.sessionStartMs,
+                    endMs = nowMs.coerceAtLeast(timer.sessionStartMs),
+                    durationMs = logged,
+                    mood = timer.mood,
+                )
+            )
+            if (timer.pomodoroRound >= timer.pomodoroRounds) {
+                clearTimerLocked()
+                reloadLocked()
+                return@withLock PomodoroAdvance.SESSION_FINISHED
+            }
+            val next = timer.copy(
+                startedAtMs = nowMs,
+                accumulatedMs = 0L,
+                paused = false,
+                targetMs = timer.pomodoroBreakMs,
+                pomodoroBreak = true,
+                sessionStartMs = nowMs,
+            )
+            writeTimer(next)
+            reloadLocked()
+            PomodoroAdvance.BREAK_STARTED
+        }
+    }
+
+    suspend fun discardTimer(): Unit = withContext(Dispatchers.IO) {
+        mutex.withLock { clearTimerLocked() }
+    }
+
+    suspend fun setTimerMood(mood: String): Unit = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val timer = _data.value.activeTimer ?: return@withLock
+            val updated = timer.copy(mood = mood)
+            writeTimer(updated)
+            _data.value = _data.value.copy(activeTimer = updated)
+        }
+    }
+
+    private fun insertLogLocked(entry: LogEntry): LogEntry {
+        val id = helper.writableDatabase.insert("logs", null, ContentValues().apply {
+            put("activity_id", entry.activityId)
+            put("start_ms", entry.startMs)
+            put("end_ms", entry.endMs)
+            put("duration_ms", entry.durationMs)
+            put("note", entry.note)
+            put("mood", entry.mood)
+        })
+        return entry.copy(id = id)
     }
 
     private fun clearTimerLocked() {
@@ -343,6 +434,12 @@ class LifeLogRepository(context: Context) {
         put("targetMs", timer.targetMs ?: JSONObject.NULL)
         put("countdownMinutes", timer.countdownMinutes)
         put("sessionStartMs", timer.sessionStartMs)
+        put("mood", timer.mood)
+        put("pomodoroRound", timer.pomodoroRound)
+        put("pomodoroRounds", timer.pomodoroRounds)
+        put("pomodoroBreak", timer.pomodoroBreak)
+        put("pomodoroFocusMs", timer.pomodoroFocusMs)
+        put("pomodoroBreakMs", timer.pomodoroBreakMs)
     }
 
     private fun timerFromJson(json: JSONObject): ActiveTimer = ActiveTimer(
@@ -354,6 +451,12 @@ class LifeLogRepository(context: Context) {
         targetMs = if (json.isNull("targetMs")) null else json.optLong("targetMs"),
         countdownMinutes = json.optInt("countdownMinutes", 25),
         sessionStartMs = json.optLong("sessionStartMs", json.optLong("startedAtMs", 0L)),
+        mood = json.optString("mood", ""),
+        pomodoroRound = json.optInt("pomodoroRound", 1),
+        pomodoroRounds = json.optInt("pomodoroRounds", 4),
+        pomodoroBreak = json.optBoolean("pomodoroBreak", false),
+        pomodoroFocusMs = json.optLong("pomodoroFocusMs", 25 * 60_000L),
+        pomodoroBreakMs = json.optLong("pomodoroBreakMs", 5 * 60_000L),
     )
 
     // ------------------------------------------------------------- settings
@@ -430,6 +533,7 @@ class LifeLogRepository(context: Context) {
                     put("endMs", log.endMs)
                     put("durationMs", log.durationMs)
                     put("note", log.note)
+                    put("mood", log.mood)
                 })
             }
         })
@@ -477,6 +581,7 @@ class LifeLogRepository(context: Context) {
                         endMs = o.getLong("endMs"),
                         durationMs = o.optLong("durationMs", (o.getLong("endMs") - o.getLong("startMs")).coerceAtLeast(0L)),
                         note = o.optString("note", ""),
+                        mood = o.optString("mood", ""),
                     )
                 }
             } ?: emptyList()
@@ -515,7 +620,7 @@ class LifeLogRepository(context: Context) {
                     parsed.logs.forEach { l ->
                         db.insertOrThrow("logs", null, ContentValues().apply {
                             put("id", l.id); put("activity_id", l.activityId); put("start_ms", l.startMs)
-                            put("end_ms", l.endMs); put("duration_ms", l.durationMs); put("note", l.note)
+                            put("end_ms", l.endMs); put("duration_ms", l.durationMs); put("note", l.note); put("mood", l.mood)
                         })
                     }
                     db.setTransactionSuccessful()

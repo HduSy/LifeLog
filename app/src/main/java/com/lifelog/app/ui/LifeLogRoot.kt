@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lifelog.app.data.ThemeModeOption
 import com.lifelog.app.ui.screens.ActivitiesScreen
+import com.lifelog.app.ui.screens.ActivityActionsSheet
+import com.lifelog.app.ui.screens.ActivityDetailScreen
 import com.lifelog.app.ui.screens.ActivityEditorSheet
 import com.lifelog.app.ui.screens.CalendarScreen
 import com.lifelog.app.ui.screens.InsightsScreen
@@ -58,6 +60,7 @@ fun LifeLogRoot(vm: AppViewModel = viewModel()) {
     val ui by vm.uiState.collectAsState()
     val currentTab by vm.tab.collectAsState()
     val overlay by vm.overlay.collectAsState()
+    val activityDetailId by vm.activityDetailId.collectAsState()
 
     LifeLogTheme(themeMode = ui.settings.themeMode) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -69,28 +72,45 @@ fun LifeLogRoot(vm: AppViewModel = viewModel()) {
                 TimerScreen(
                     ui = ui,
                     selectedActivityId = timerOverlay.activityId,
+                    initialMode = timerOverlay.initialMode,
                     onBack = vm::closeOverlay,
                     onStart = vm::startTimer,
                     onPause = vm::pauseTimer,
                     onResume = vm::resumeTimer,
                     onFinish = vm::finishTimer,
+                    onDiscard = vm::discardTimer,
+                    onSetMood = vm::setTimerMood,
                 )
             } else {
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                    bottomBar = { LifeBottomBar(selected = currentTab, onSelect = vm::selectTab) },
+                    bottomBar = {
+                        if (activityDetailId == null) LifeBottomBar(selected = currentTab, onSelect = vm::selectTab)
+                    },
                 ) { innerPadding ->
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding)
-                            .statusBarsPadding(),
+                            .statusBarsPadding()
+                            .then(if (activityDetailId != null) Modifier.navigationBarsPadding() else Modifier),
                     ) {
-                        when (currentTab) {
+                        if (activityDetailId != null) {
+                            val detailId = activityDetailId!!
+                            ActivityDetailScreen(
+                                ui = ui,
+                                activityId = detailId,
+                                onBack = vm::closeActivityDetail,
+                                onEditActivity = { vm.openActivityEditor(detailId) },
+                                onOpenActions = { vm.openActivityActions(detailId) },
+                                onEditLog = { id -> vm.openLogEditor(logId = id) },
+                                onAddLog = { vm.openLogEditor(activityId = detailId) },
+                            )
+                        } else when (currentTab) {
                             AppTab.TODAY -> TodayScreen(
                                 ui = ui,
-                                onOpenTimer = vm::openTimer,
+                                onOpenActivityActions = vm::openActivityActions,
                                 onOpenActiveTimer = { vm.openTimer() },
                                 onPause = vm::pauseTimer,
                                 onResume = vm::resumeTimer,
@@ -103,20 +123,21 @@ fun LifeLogRoot(vm: AppViewModel = viewModel()) {
                             AppTab.ACTIVITIES -> ActivitiesScreen(
                                 ui = ui,
                                 onNewActivity = { vm.openActivityEditor() },
-                                onEditActivity = { id -> vm.openActivityEditor(id) },
-                                onOpenTimer = vm::openTimer,
+                                onOpenActivityActions = vm::openActivityActions,
+                                onOpenActiveTimer = { vm.openTimer() },
                                 onOpenSettings = vm::openSettings,
                             )
                             AppTab.INSIGHTS -> InsightsScreen(
                                 ui = ui,
                                 onOpenSettings = vm::openSettings,
-                                onOpenTimer = vm::openTimer,
+                                onOpenActivityActions = vm::openActivityActions,
+                                onOpenActivityDetail = vm::openActivityDetail,
                             )
                             AppTab.CALENDAR -> CalendarScreen(
                                 ui = ui,
                                 onAddLogAt = { startMs -> vm.openLogEditor(presetStartMs = startMs) },
                                 onEditLog = { id -> vm.openLogEditor(logId = id) },
-                                onOpenTimer = vm::openTimer,
+                                onOpenActiveTimer = { vm.openTimer() },
                                 onOpenSettings = vm::openSettings,
                             )
                         }
@@ -148,6 +169,18 @@ fun LifeLogRoot(vm: AppViewModel = viewModel()) {
                         onExportJson = vm::exportBackup,
                         onImportJson = vm::importBackup,
                     )
+                    is Overlay.ActivityActions -> {
+                        val activityId = current.activityId
+                        ActivityActionsSheet(
+                            ui = ui,
+                            activityId = activityId,
+                            onDismiss = vm::closeOverlay,
+                            onSelectMode = { mode -> vm.openTimer(activityId, mode) },
+                            onNewLog = { vm.openLogEditor(activityId = activityId) },
+                            onOpenActivity = { vm.openActivityDetail(activityId) },
+                            onEditActivity = { vm.openActivityEditor(activityId) },
+                        )
+                    }
                     is Overlay.Timer, null -> Unit
                 }
             }

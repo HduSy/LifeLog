@@ -7,9 +7,9 @@ import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.Build
 import android.view.WindowManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,27 +26,36 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.outlined.Spa
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,14 +77,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.lifelog.app.data.GoalKind
+import com.lifelog.app.data.Mood
 import com.lifelog.app.data.TimerMode
 import com.lifelog.app.ui.AppUiState
 import com.lifelog.app.ui.components.ActivityGlyph
-import com.lifelog.app.ui.components.inkOn
+import com.lifelog.app.ui.components.RoundIconButton
+import com.lifelog.app.ui.components.SegmentedOptions
 import com.lifelog.app.ui.theme.Ink
+import com.lifelog.app.ui.theme.SyncDialogSystemBars
 import com.lifelog.app.ui.theme.isLifeLogDarkTheme
+import com.lifelog.app.ui.theme.lifeLogColors
+import com.lifelog.app.ui.components.inkOn
 import com.lifelog.app.util.formatDuration
 import com.lifelog.app.util.formatTimer
+import com.lifelog.app.util.progressForActivity
 
 private val TimerDarkTop = Color(0xFF15241D)
 private val TimerDarkBottom = Color(0xFF0A0F0D)
@@ -83,27 +98,35 @@ private val TimerLightTop = Color(0xFFFCF8F1)
 private val TimerLightBottom = Color(0xFFF0E6D6)
 private val TimerCream = Color(0xFFF4EFE5)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimerScreen(
     ui: AppUiState,
     selectedActivityId: Long?,
+    initialMode: TimerMode? = null,
     onBack: () -> Unit,
-    onStart: (Long, TimerMode, Int) -> Unit,
+    onStart: (Long, TimerMode, Int, String) -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onFinish: () -> Unit,
+    onDiscard: () -> Unit,
+    onSetMood: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val timer = ui.data.activeTimer
     val activity = ui.data.activities.firstOrNull { it.id == (timer?.activityId ?: selectedActivityId) }
-    var mode by rememberSaveable { mutableStateOf(TimerMode.STOPWATCH) }
+    var mode by rememberSaveable(activity?.id, initialMode) { mutableStateOf(initialMode ?: TimerMode.STOPWATCH) }
     var countdownMinutes by rememberSaveable { mutableIntStateOf(25) }
+    var pendingMood by rememberSaveable { mutableStateOf("") }
+    var focusMode by rememberSaveable(activity?.id) { mutableStateOf(false) }
+    var showMoodSheet by remember { mutableStateOf(false) }
+    var showDiscardConfirm by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val darkTheme = isLifeLogDarkTheme()
 
     KeepScreenOn(enabled = ui.settings.keepScreenOn && timer != null)
+    BackHandler(enabled = focusMode) { focusMode = false }
 
-    // The timer follows LifeLog's light/dark theme instead of being permanently dark.
     val background = if (darkTheme) {
         Brush.verticalGradient(listOf(TimerDarkTop, TimerDarkBottom))
     } else {
@@ -120,7 +143,7 @@ fun TimerScreen(
             ) {
                 Text("找不到这个活动", style = MaterialTheme.typography.headlineMedium, color = foreground)
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = onBack, shape = CircleShape) { Text("返回") }
+                androidx.compose.material3.Button(onClick = onBack, shape = CircleShape) { Text("返回") }
             }
             return@Box
         }
@@ -133,206 +156,254 @@ fun TimerScreen(
         val roundButtonBackground = if (darkTheme) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surfaceContainerHigh
         val ringTrack = if (darkTheme) Color.White.copy(alpha = 0.08f) else accent.copy(alpha = 0.16f)
         val outlineColor = if (darkTheme) TimerCream.copy(alpha = 0.22f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
-
+        val displayMode = timer?.mode ?: mode
+        val displayedMood = if (timer != null) timer.mood else pendingMood
         val now = ui.nowMs
         val elapsed = timer?.elapsedMs(now) ?: 0L
         val remaining = timer?.remainingMs(now)
+        val currentTarget = timer?.targetMs ?: if (displayMode == TimerMode.COUNTDOWN || displayMode == TimerMode.POMODORO) countdownMinutes * 60_000L else null
         val ringRatio: Float = when {
-            timer == null -> 1f
-            timer.mode == TimerMode.COUNTDOWN -> if (timer.targetMs != null && timer.targetMs > 0) (elapsed.toFloat() / timer.targetMs.toFloat()).coerceIn(0f, 1f) else 0f
-            else -> ((elapsed % 60_000L).toFloat() / 60_000f).coerceIn(0f, 1f)
+            timer == null -> 0f
+            timer.mode == TimerMode.STOPWATCH -> ((elapsed % 60_000L).toFloat() / 60_000f).coerceIn(0f, 1f)
+            else -> if ((currentTarget ?: 0L) > 0L) (elapsed.toFloat() / currentTarget!!.toFloat()).coerceIn(0f, 1f) else 0f
         }
         val primaryText = when {
-            timer == null -> if (mode == TimerMode.COUNTDOWN) formatTimer(countdownMinutes * 60_000L) else "00:00"
-            timer.mode == TimerMode.COUNTDOWN -> formatTimer(remaining ?: 0L)
-            else -> formatTimer(elapsed)
+            timer == null -> if (displayMode == TimerMode.STOPWATCH) "00:00" else formatTimer(countdownMinutes * 60_000L)
+            timer.mode == TimerMode.STOPWATCH -> formatTimer(elapsed)
+            else -> formatTimer(remaining ?: 0L)
+        }
+        val modeLabel = when {
+            displayMode == TimerMode.POMODORO && timer != null -> if (timer.pomodoroBreak) "休息 · ${timer.pomodoroRound}/${timer.pomodoroRounds}" else "专注 · ${timer.pomodoroRound}/${timer.pomodoroRounds}"
+            else -> displayMode.label
         }
         val statusLine = when {
-            timer == null -> if (mode == TimerMode.COUNTDOWN) "倒计时 ${countdownMinutes} 分钟" else "准备好了就开始"
-            timer.mode == TimerMode.COUNTDOWN -> "${if (timer.paused) "已暂停" else "倒计时"} · 共 ${formatDuration(timer.targetMs ?: 0L)}"
-            timer.paused -> "已暂停 · 已记录 ${formatDuration(elapsed)}"
-            else -> "已专注 ${formatDuration(elapsed)}"
+            timer == null -> when (displayMode) {
+                TimerMode.STOPWATCH -> "不设终点，专注当下。"
+                TimerMode.COUNTDOWN -> "倒计时 ${countdownMinutes} 分钟"
+                TimerMode.POMODORO -> "${countdownMinutes} 分钟专注 · 5 分钟休息"
+            }
+            timer.mode == TimerMode.POMODORO && timer.pomodoroBreak -> if (timer.paused) "已暂停 · 休息一下" else "休息一下，下一轮马上开始"
+            timer.paused -> "已暂停 · 已计时 ${formatDuration(elapsed)}"
+            timer.mode == TimerMode.COUNTDOWN -> "倒计时 · 共 ${formatDuration(timer.targetMs ?: 0L)}"
+            timer.mode == TimerMode.POMODORO -> "专注中 · 第 ${timer.pomodoroRound} 个番茄"
+            else -> "已计时 ${formatDuration(elapsed)}"
+        }
+        val scrollState = rememberScrollState()
+
+        Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+            TimerHeader(
+                activity = activity,
+                foreground = foreground,
+                secondary = secondary,
+                accent = accent,
+                focusMode = focusMode,
+                roundButtonBackground = roundButtonBackground,
+                onBack = if (focusMode) ({ focusMode = false }) else onBack,
+            )
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 150.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(Modifier.height(8.dp))
+                Box(contentAlignment = Alignment.Center) {
+                    TimerRing(
+                        ratio = ringRatio,
+                        accent = accent,
+                        track = ringTrack,
+                        size = 286.dp,
+                        stroke = 10.dp,
+                        dim = timer?.paused == true,
+                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = modeLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = accent.copy(alpha = 0.95f),
+                            letterSpacing = 1.2.sp,
+                        )
+                        Text(
+                            text = primaryText,
+                            style = MaterialTheme.typography.displayLarge.copy(fontSize = 56.sp, lineHeight = 60.sp),
+                            color = foreground,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = statusLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = secondary,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+
+                if (!focusMode) {
+                    if (timer == null) {
+                        ModeSetup(
+                            mode = mode,
+                            onModeChange = { mode = it },
+                            countdownMinutes = countdownMinutes,
+                            onCountdownMinutesChange = { countdownMinutes = it },
+                            accent = accent,
+                            foreground = foreground,
+                            secondary = secondary,
+                            roundButtonBackground = roundButtonBackground,
+                            activeTimer = false,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                    }
+
+                    if (activity.hasGoal) {
+                        TimerGoalCard(
+                            ui = ui,
+                            activity = activity,
+                            active = timer,
+                            accent = accent,
+                            foreground = foreground,
+                            secondary = secondary,
+                            outlineColor = outlineColor,
+                        )
+                        Spacer(Modifier.height(14.dp))
+                    }
+
+                    QuickActionsRow(
+                        mood = Mood.fromKey(displayedMood),
+                        onMoodClick = { showMoodSheet = true },
+                        onFocusClick = { focusMode = true },
+                        controlSurface = controlSurface,
+                        foreground = foreground,
+                        accent = accent,
+                    )
+                }
+            }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                TimerRoundButton(
-                    icon = Icons.Outlined.ArrowBack,
-                    contentDescription = "返回",
-                    onClick = onBack,
-                    background = roundButtonBackground,
-                    tint = foreground,
-                )
-                ActivityGlyph(activity.icon, activity.color, size = 38.dp, iconSize = 20.dp, solid = false)
-                Column(Modifier.weight(1f)) {
-                    Text(activity.name, style = MaterialTheme.typography.titleLarge, color = foreground, maxLines = 1)
-                    Text(
-                        text = if (activity.hasGoal) "${activity.goalPeriod.shortLabel}${if (activity.goalKind == GoalKind.TARGET) "目标" else "上限"} ${formatDuration(activity.goalMinutes * 60_000L)}" else "专注计时",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondary,
-                    )
+        TimerBottomBar(
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
+            timer = timer,
+            paused = timer?.paused == true,
+            accent = accent,
+            onAccent = onAccent,
+            foreground = foreground,
+            darkTheme = darkTheme,
+            outlineColor = outlineColor,
+            onStart = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                onStart(activity.id, mode, countdownMinutes, pendingMood)
+            },
+            onPause = onPause,
+            onResume = onResume,
+            onFinish = onFinish,
+            onDiscard = { showDiscardConfirm = true },
+        )
+
+        if (showMoodSheet) {
+            MoodPickerSheet(
+                selected = Mood.fromKey(displayedMood),
+                onSelect = { key ->
+                    if (timer != null) onSetMood(key) else pendingMood = key
+                    showMoodSheet = false
+                },
+                onDismiss = { showMoodSheet = false },
+            )
+        }
+
+        if (showDiscardConfirm && timer != null) {
+            AlertDialog(
+                onDismissRequest = { showDiscardConfirm = false },
+                title = { Text("丢弃这次计时？", style = MaterialTheme.typography.titleLarge) },
+                text = { Text("当前 ${formatTimer(if (timer.mode == TimerMode.STOPWATCH) elapsed else (remaining ?: 0L))} 不会保存成记录。", style = MaterialTheme.typography.bodyMedium) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showDiscardConfirm = false
+                        onDiscard()
+                    }) { Text("丢弃", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDiscardConfirm = false }) { Text("继续计时") }
+                },
+                shape = RoundedCornerShape(26.dp),
+                containerColor = MaterialTheme.colorScheme.surface,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TimerHeader(
+    activity: com.lifelog.app.data.Activity,
+    foreground: Color,
+    secondary: Color,
+    accent: Color,
+    focusMode: Boolean,
+    roundButtonBackground: Color,
+    onBack: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        TimerRoundButton(
+            icon = Icons.Outlined.ArrowBack,
+            contentDescription = if (focusMode) "退出专注" else "返回",
+            onClick = onBack,
+            background = roundButtonBackground,
+            tint = foreground,
+        )
+        if (focusMode) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Outlined.Spa, null, tint = accent, modifier = Modifier.size(21.dp))
+                Column {
+                    Text("专注模式", style = MaterialTheme.typography.titleLarge, color = foreground)
+                    Text(activity.name, style = MaterialTheme.typography.bodySmall, color = secondary, maxLines = 1)
                 }
             }
-
-            Spacer(Modifier.weight(1f))
-            Box(modifier = Modifier.align(Alignment.CenterHorizontally), contentAlignment = Alignment.Center) {
-                TimerRing(
-                    ratio = ringRatio,
-                    accent = accent,
-                    track = ringTrack,
-                    size = 286.dp,
-                    stroke = 10.dp,
-                    dim = timer?.paused == true,
+        } else {
+            ActivityGlyph(activity.icon, activity.color, size = 40.dp, iconSize = 21.dp, solid = false)
+            Column(Modifier.weight(1f)) {
+                Text(activity.name, style = MaterialTheme.typography.titleLarge, color = foreground, maxLines = 1)
+                Text(
+                    text = if (activity.hasGoal) "${activity.goalPeriod.shortLabel}${if (activity.goalKind == GoalKind.TARGET) "目标" else "上限"} ${formatDuration(activity.goalMinutes * 60_000L)}" else "专注计时",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = secondary,
+                    maxLines = 1,
                 )
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = when {
-                            timer == null -> "准备开始"
-                            timer.mode == TimerMode.COUNTDOWN -> if (timer.paused) "倒计时 · 已暂停" else "倒计时"
-                            else -> if (timer.paused) "正计时 · 已暂停" else "正计时"
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = accent.copy(alpha = 0.95f),
-                        letterSpacing = 1.2.sp,
-                    )
-                    Text(
-                        text = primaryText,
-                        style = MaterialTheme.typography.displayLarge.copy(fontSize = 58.sp, lineHeight = 62.sp),
-                        color = foreground,
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = statusLine,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondary,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                    )
-                }
-            }
-            Spacer(Modifier.weight(1f))
-
-            if (timer == null) {
-                IdleControls(
-                    mode = mode,
-                    onModeChange = { mode = it },
-                    countdownMinutes = countdownMinutes,
-                    onCountdownMinutesChange = { countdownMinutes = it },
-                    accent = accent,
-                    onAccent = onAccent,
-                    controlSurface = controlSurface,
-                    roundButtonBackground = roundButtonBackground,
-                    foreground = foreground,
-                    secondary = secondary,
-                )
-                Spacer(Modifier.height(18.dp))
-                Button(
-                    onClick = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                        ) {
-                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                        onStart(activity.id, mode, countdownMinutes)
-                    },
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent),
-                ) {
-                    Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(21.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("开始计时", style = MaterialTheme.typography.labelLarge)
-                }
-                Spacer(Modifier.height(20.dp))
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = onFinish,
-                        modifier = Modifier.height(56.dp),
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, outlineColor),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = foreground,
-                            containerColor = if (darkTheme) Color.White.copy(alpha = 0.05f) else MaterialTheme.colorScheme.surface,
-                        ),
-                    ) {
-                        Icon(Icons.Outlined.Check, null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("结束", style = MaterialTheme.typography.labelLarge)
-                    }
-                    Button(
-                        onClick = if (timer.paused) onResume else onPause,
-                        modifier = Modifier.weight(1f).height(56.dp),
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent),
-                    ) {
-                        Icon(if (timer.paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause, null, modifier = Modifier.size(21.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (timer.paused) "继续" else "暂停", style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-                Spacer(Modifier.height(20.dp))
             }
         }
     }
 }
 
 @Composable
-private fun IdleControls(
+private fun ModeSetup(
     mode: TimerMode,
     onModeChange: (TimerMode) -> Unit,
     countdownMinutes: Int,
     onCountdownMinutesChange: (Int) -> Unit,
     accent: Color,
-    onAccent: Color,
-    controlSurface: Color,
-    roundButtonBackground: Color,
     foreground: Color,
     secondary: Color,
+    roundButtonBackground: Color,
+    activeTimer: Boolean,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(controlSurface)
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            TimerMode.entries.forEach { option ->
-                val selected = option == mode
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(40.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(if (selected) accent else Color.Transparent)
-                        .clickable(interactionSource = null, indication = null) { onModeChange(option) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = option.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) onAccent else foreground.copy(alpha = 0.62f),
-                    )
-                }
-            }
-        }
-        if (mode == TimerMode.COUNTDOWN) {
+        SegmentedOptions(
+            options = TimerMode.entries.map { it.label },
+            selectedIndex = TimerMode.entries.indexOf(mode),
+            onSelect = { onModeChange(TimerMode.entries[it]) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (mode == TimerMode.COUNTDOWN || mode == TimerMode.POMODORO) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -346,18 +417,274 @@ private fun IdleControls(
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("$countdownMinutes 分钟", style = MaterialTheme.typography.titleLarge, color = foreground)
-                    Text("倒计时长度", style = MaterialTheme.typography.bodySmall, color = secondary)
+                    Text(
+                        if (mode == TimerMode.POMODORO) "专注时长 · 5 分钟休息 · 4 个番茄" else "倒计时长度",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = secondary,
+                    )
                 }
                 TimerRoundButton(
                     icon = Icons.Outlined.Add,
                     contentDescription = "增加五分钟",
-                    onClick = { onCountdownMinutesChange((countdownMinutes + 5).coerceAtMost(180)) },
+                    onClick = { onCountdownMinutesChange((countdownMinutes + 5).coerceAtMost(if (mode == TimerMode.POMODORO) 120 else 180)) },
                     background = roundButtonBackground,
                     tint = foreground,
                 )
             }
-        } else {
-            Text("不设终点，专注当下。", style = MaterialTheme.typography.bodySmall, color = secondary)
+        }
+    }
+}
+
+@Composable
+private fun TimerGoalCard(
+    ui: AppUiState,
+    activity: com.lifelog.app.data.Activity,
+    active: com.lifelog.app.data.ActiveTimer?,
+    accent: Color,
+    foreground: Color,
+    secondary: Color,
+    outlineColor: Color,
+) {
+    val progress = progressForActivity(activity, ui.data.logs, ui.nowMs, ui.settings.weekStartsMonday, active) ?: return
+    val overLimit = progress.kind == GoalKind.LIMIT && progress.rawRatio > 1f
+    val cardColor = if (overLimit) MaterialTheme.colorScheme.errorContainer else lifeLogColors().card
+    val textColor = if (overLimit) MaterialTheme.colorScheme.onErrorContainer else foreground
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = cardColor,
+        border = androidx.compose.foundation.BorderStroke(1.dp, outlineColor),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "${activity.goalPeriod.shortLabel}${if (activity.goalKind == GoalKind.TARGET) "目标" else "上限"} ${formatDuration(progress.targetMs)}",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = textColor,
+                    )
+                    Text(
+                        when {
+                            progress.kind == GoalKind.TARGET && progress.achieved -> "已达成"
+                            progress.kind == GoalKind.LIMIT && overLimit -> "已超出 ${formatDuration((-progress.remainingMs).coerceAtLeast(0L))}"
+                            progress.kind == GoalKind.LIMIT -> "还可用 ${formatDuration(progress.remainingMs.coerceAtLeast(0L))}"
+                            else -> "距离目标还差 ${formatDuration(progress.remainingMs.coerceAtLeast(0L))}"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = secondary,
+                    )
+                }
+                Text(
+                    "${(progress.ratio * 100f).toInt()}%",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = if (overLimit) MaterialTheme.colorScheme.error else accent,
+                )
+            }
+            com.lifelog.app.ui.components.ProgressTrack(
+                ratio = progress.ratio,
+                color = if (overLimit) MaterialTheme.colorScheme.error else accent,
+                height = 7.dp,
+            )
+            val live = if (active != null) com.lifelog.app.util.activeMsInRange(active, ui.nowMs, progress.range) else 0L
+            val saved = (progress.progressMs - live).coerceAtLeast(0L)
+            Text(
+                "已保存 ${formatDuration(saved)}" + if (active != null && active.tracksActivity) " · 本次 ${formatDuration(active.elapsedMs(ui.nowMs))}" else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = secondary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickActionsRow(
+    mood: Mood?,
+    onMoodClick: () -> Unit,
+    onFocusClick: () -> Unit,
+    controlSurface: Color,
+    foreground: Color,
+    accent: Color,
+) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(
+            onClick = onMoodClick,
+            modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(24.dp),
+            color = if (mood != null) accent.copy(alpha = 0.14f) else controlSurface,
+        ) {
+            Column(
+                modifier = Modifier.padding(vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                if (mood != null) {
+                    Text(mood.emoji, fontSize = 26.sp)
+                } else {
+                    Icon(Icons.Outlined.Mood, null, tint = foreground, modifier = Modifier.size(25.dp))
+                }
+                Text(if (mood != null) "心情 · ${mood.label}" else "心情", style = MaterialTheme.typography.labelMedium, color = foreground, maxLines = 1)
+            }
+        }
+        Surface(
+            onClick = onFocusClick,
+            modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(24.dp),
+            color = controlSurface,
+        ) {
+            Column(
+                modifier = Modifier.padding(vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Icon(Icons.Outlined.Spa, null, tint = foreground, modifier = Modifier.size(25.dp))
+                Text("专注", style = MaterialTheme.typography.labelMedium, color = foreground, maxLines = 1)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MoodPickerSheet(selected: Mood?, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        SyncDialogSystemBars()
+        Column(
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("此刻的心情", style = MaterialTheme.typography.headlineMedium, color = lifeLogColors().textPrimary)
+                Text("这次计时结束时，会和记录一起保存。", style = MaterialTheme.typography.bodySmall, color = lifeLogColors().textSecondary)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Mood.entries.forEach { mood ->
+                    val isSelected = mood == selected
+                    Surface(
+                        onClick = { onSelect(mood.key) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else lifeLogColors().softFill,
+                        border = if (isSelected) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 13.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Text(mood.emoji, fontSize = 27.sp)
+                            Text(mood.label, style = MaterialTheme.typography.labelMedium, color = lifeLogColors().textPrimary, maxLines = 1)
+                        }
+                    }
+                }
+            }
+            if (selected != null) {
+                TextButton(onClick = { onSelect("") }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text("不记录心情", color = lifeLogColors().textSecondary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimerBottomBar(
+    modifier: Modifier,
+    timer: com.lifelog.app.data.ActiveTimer?,
+    paused: Boolean,
+    accent: Color,
+    onAccent: Color,
+    foreground: Color,
+    darkTheme: Boolean,
+    outlineColor: Color,
+    onStart: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onFinish: () -> Unit,
+    onDiscard: () -> Unit,
+) {
+    if (timer == null) {
+        Surface(
+            onClick = onStart,
+            modifier = modifier.fillMaxWidth().height(58.dp),
+            shape = CircleShape,
+            color = accent,
+            shadowElevation = 8.dp,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Icon(Icons.Outlined.PlayArrow, null, tint = onAccent, modifier = Modifier.size(23.dp))
+                Spacer(Modifier.width(7.dp))
+                Text("开始计时", style = MaterialTheme.typography.labelLarge, color = onAccent)
+            }
+        }
+        return
+    }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(34.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, outlineColor.copy(alpha = 0.6f)),
+        shadowElevation = 12.dp,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            TimerActionButton(
+                icon = Icons.Outlined.DeleteOutline,
+                contentDescription = "丢弃",
+                onClick = onDiscard,
+                size = 50.dp,
+                background = if (darkTheme) Color(0xFF3E2522) else Color(0xFFF7DBD4),
+                tint = if (darkTheme) Color(0xFFF0A69A) else Color(0xFFC15745),
+            )
+            TimerActionButton(
+                icon = if (paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
+                contentDescription = if (paused) "继续" else "暂停",
+                onClick = if (paused) onResume else onPause,
+                size = 64.dp,
+                background = accent,
+                tint = onAccent,
+            )
+            TimerActionButton(
+                icon = Icons.Outlined.Check,
+                contentDescription = "完成",
+                onClick = onFinish,
+                size = 50.dp,
+                background = if (darkTheme) Color(0xFF203C2E) else Color(0xFFDCECE2),
+                tint = if (darkTheme) Color(0xFFB9DFC8) else Color(0xFF1F4D3A),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TimerActionButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    size: Dp,
+    background: Color,
+    tint: Color,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.size(size),
+        shape = CircleShape,
+        color = background,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(if (size > 55.dp) 27.dp else 22.dp))
         }
     }
 }
@@ -387,13 +714,12 @@ private fun TimerRing(ratio: Float, accent: Color, track: Color, size: Dp, strok
                 size = arcSize,
                 style = Stroke(width = strokePx, cap = StrokeCap.Round),
             )
+            val angle = Math.toRadians((-90f + 360f * ratio.coerceIn(0f, 1f)).toDouble())
+            val radius = (this.size.width - strokePx) / 2f
+            val center = Offset(this.size.width / 2f, this.size.height / 2f)
+            val dot = Offset(center.x + radius * kotlin.math.cos(angle).toFloat(), center.y + radius * kotlin.math.sin(angle).toFloat())
+            drawCircle(color = accent, radius = strokePx * 0.28f, center = dot)
         }
-        // A small dot at the end of the arc gives the ring a refined, watch-like finish.
-        val angle = Math.toRadians((-90f + 360f * ratio.coerceIn(0f, 1f)).toDouble())
-        val radius = (this.size.width - strokePx) / 2f
-        val center = Offset(this.size.width / 2f, this.size.height / 2f)
-        val dot = Offset(center.x + radius * kotlin.math.cos(angle).toFloat(), center.y + radius * kotlin.math.sin(angle).toFloat())
-        if (ratio > 0f) drawCircle(color = accent, radius = strokePx * 0.28f, center = dot)
     }
 }
 

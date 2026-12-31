@@ -79,7 +79,7 @@ fun CalendarScreen(
     ui: AppUiState,
     onAddLogAt: (Long) -> Unit,
     onEditLog: (Long) -> Unit,
-    onOpenTimer: (Long) -> Unit,
+    onOpenActiveTimer: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val zone = ZoneId.systemDefault()
@@ -104,7 +104,7 @@ fun CalendarScreen(
             val inner = byDay.getOrPut(date) { mutableMapOf() }
             inner[log.activityId] = (inner[log.activityId] ?: 0L) + log.durationMs.coerceAtLeast(0L)
         }
-        if (active != null) {
+        if (active != null && active.tracksActivity) {
             val date = Instant.ofEpochMilli(active.sessionStartMs).atZone(zone).toLocalDate()
             val inner = byDay.getOrPut(date) { mutableMapOf() }
             inner[active.activityId] = (inner[active.activityId] ?: 0L) + active.elapsedMs(now)
@@ -118,7 +118,7 @@ fun CalendarScreen(
     val selectedRange = dayRange(selectedDate, zone)
     val selectedLogs = logsInRange(ui.data.logs, selectedRange).sortedByDescending { it.startMs }
     val activeOnSelected = active != null && Instant.ofEpochMilli(active.sessionStartMs).atZone(zone).toLocalDate() == selectedDate
-    val selectedTotal = selectedLogs.sumOf { it.durationMs.coerceAtLeast(0L) } + if (activeOnSelected) active.elapsedMs(now) else 0L
+    val selectedTotal = selectedLogs.sumOf { it.durationMs.coerceAtLeast(0L) } + if (activeOnSelected && active?.tracksActivity == true) active.elapsedMs(now) else 0L
     val activeActivity = active?.let { timer -> ui.data.activities.firstOrNull { it.id == timer.activityId } }
 
     fun moveMonth(delta: Int) {
@@ -247,7 +247,7 @@ fun CalendarScreen(
         if (activeOnSelected && active != null && activeActivity != null) {
             item {
                 Surface(
-                    onClick = { onOpenTimer(active.activityId) },
+                    onClick = onOpenActiveTimer,
                     shape = RoundedCornerShape(22.dp),
                     color = colorOf(activeActivity.color).copy(alpha = 0.13f),
                     modifier = Modifier.fillMaxWidth(),
@@ -263,7 +263,7 @@ fun CalendarScreen(
                             Text(if (active.paused) "已暂停" else "正在计时", style = MaterialTheme.typography.bodySmall, color = colorOf(activeActivity.color))
                         }
                         Text(
-                            text = if (active.mode == com.lifelog.app.data.TimerMode.COUNTDOWN) formatTimer(active.remainingMs(now) ?: 0L) else formatTimer(active.elapsedMs(now)),
+                            text = if (active.mode == com.lifelog.app.data.TimerMode.COUNTDOWN || active.mode == com.lifelog.app.data.TimerMode.POMODORO) formatTimer(active.remainingMs(now) ?: 0L) else formatTimer(active.elapsedMs(now)),
                             style = MaterialTheme.typography.titleMedium,
                             color = lifeLogColors().textPrimary,
                         )
@@ -292,6 +292,7 @@ fun CalendarScreen(
                         durationMs = log.durationMs,
                         activity = activity,
                         note = log.note,
+                        moodKey = log.mood,
                         use24Hour = ui.settings.use24Hour,
                         onClick = { onEditLog(log.id) },
                     )

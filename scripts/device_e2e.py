@@ -182,6 +182,14 @@ class Device:
         self.tap(node)
         return node
 
+    def allow_notification_prompt(self) -> bool:
+        """Accept the Android 13+ notification prompt if it appears over the app."""
+        for node in self.dump_nodes():
+            if node.package != PKG and node.text in ("始终允许", "允许"):
+                self.tap(node)
+                return True
+        return False
+
     def tap_bottom_tab(self, label: str) -> None:
         nodes = self.dump_nodes()
         candidates = [
@@ -375,8 +383,10 @@ def build_flow(device: Device, runner: Runner) -> Callable[[], None]:
         for attempt in range(2):
             device.tap_text("阅读", index=0)
             try:
+                device.wait_text("秒表", 4)
+                device.tap_text("秒表")
                 device.wait_text("开始计时", 3)
-                device.wait_text("准备开始", 8)
+                device.wait_text("不设终点，专注当下。", 8)
                 return
             except TestFailure:
                 if attempt == 1:
@@ -385,21 +395,32 @@ def build_flow(device: Device, runner: Runner) -> Callable[[], None]:
 
     def start_stopwatch() -> None:
         device.tap_text("开始计时")
-        device.wait_text("暂停", 6)
+        device.allow_notification_prompt()
+        device.wait_desc("暂停", 6)
         deadline = time.time() + 8
         while time.time() < deadline and not device.service_active():
             time.sleep(0.25)
         if not device.service_active():
             raise TestFailure("foreground timer service did not start")
-        device.wait_notification("正计时 · ", 8)
+        device.wait_notification("秒表 · ", 8)
+
+    def choose_mood_and_focus() -> None:
+        device.tap_text("心情")
+        device.wait_text("此刻的心情", 8)
+        device.tap_text("开心")
+        device.wait_text("心情 · 开心", 8)
+        device.tap_text("专注")
+        device.wait_text("专注模式", 8)
+        device.tap_desc("退出专注")
+        device.wait_text("心情 · 开心", 8)
 
     def pause_and_resume() -> None:
-        device.tap_text("暂停")
-        device.wait_text("继续", 6)
+        device.tap_desc("暂停")
+        device.wait_desc("继续", 6)
         device.wait_notification("已暂停 · ", 8)
-        device.tap_text("继续")
-        device.wait_text("暂停", 6)
-        device.wait_notification("正计时 · ", 8)
+        device.tap_desc("继续")
+        device.wait_desc("暂停", 6)
+        device.wait_notification("秒表 · ", 8)
 
     def leave_and_finish() -> None:
         device.press_back()
@@ -414,14 +435,73 @@ def build_flow(device: Device, runner: Runner) -> Callable[[], None]:
         device.wait_text("补记时间", 8)
         device.tap_text("运动")
         device.tap_text("+45分钟")
-        device.tap_text("保存记录")
+        device.tap_desc("保存记录")
         device.scroll_to_top()
         device.wait_text("2 条记录", 10)
+
+    def verify_activity_detail() -> None:
+        device.tap_text("阅读", index=0)
+        device.wait_text("秒表", 8)
+        device.tap_text("查看活动")
+        device.wait_text("概览", 8)
+        device.wait_text("最近 7 天", 8)
+        device.wait_text("一致性", 8)
+        device.tap_text("日志")
+        device.wait_text("全部记录", 8)
+        device.wait_text("开心", 8, contains=True)
+        device.tap_desc("返回")
+        device.wait_text("今日已记录", 8)
+
+    def discard_short_timer() -> None:
+        device.tap_text("阅读", index=0)
+        device.wait_text("秒表", 8)
+        device.tap_text("秒表")
+        device.wait_text("开始计时", 8)
+        device.tap_text("开始计时")
+        device.allow_notification_prompt()
+        device.wait_desc("暂停", 8)
+        time.sleep(1.8)
+        device.tap_desc("丢弃")
+        device.wait_text("丢弃这次计时？", 8)
+        device.tap_text("丢弃")
+        device.wait_no_service(10)
+        device.wait_text("2 条记录", 10)
+
+    def check_timer_modes() -> None:
+        device.tap_text("阅读", index=0)
+        device.wait_text("秒表", 8)
+        device.tap_text("倒计时")
+        device.wait_text("开始计时", 8)
+        device.wait_text("倒计时长度", 8)
+        device.press_back()
+        device.wait_text("今日已记录", 8)
+        device.tap_text("阅读", index=0)
+        device.wait_text("秒表", 8)
+        device.tap_text("番茄钟")
+        device.wait_text("开始计时", 8)
+        device.wait_text("专注时长", 8, contains=True)
+        device.press_back()
+        device.wait_text("今日已记录", 8)
+
+    def finish_from_bottom_bar() -> None:
+        device.tap_text("阅读", index=0)
+        device.wait_text("秒表", 8)
+        device.tap_text("秒表")
+        device.wait_text("开始计时", 8)
+        device.tap_text("开始计时")
+        device.allow_notification_prompt()
+        device.wait_desc("暂停", 8)
+        time.sleep(1.2)
+        device.tap_desc("完成")
+        device.wait_no_service(10)
+        device.wait_text("3 条记录", 10)
 
     def inspect_activity_icons() -> None:
         device.tap_bottom_tab("活动")
         device.wait_text("把在意的事，变成看得见的时间", 8)
         device.tap_text("阅读", scroll=4)
+        device.wait_text("秒表", 8)
+        device.tap_desc("编辑活动")
         device.wait_text("编辑活动", 8)
         device.tap_text("点击更换图标")
         device.wait_text("选择图标", 8)
@@ -470,10 +550,15 @@ def build_flow(device: Device, runner: Runner) -> Callable[[], None]:
     def flow() -> None:
         runner.step("Fresh install starts on Today with seeded activities", assert_fresh_home)
         runner.step("Open reading timer setup", open_timer)
+        runner.step("Choose mood and focus mode before starting", choose_mood_and_focus)
         runner.step("Start stopwatch, foreground service and notification", start_stopwatch)
         runner.step("Pause and resume from the timer screen", pause_and_resume)
         runner.step("Leave timer running, finish from Today, save one log", leave_and_finish)
         runner.step("Add a 45-minute manual log for another activity", add_manual_log)
+        runner.step("Open activity statistics and verify the saved mood", verify_activity_detail)
+        runner.step("Discard a short stopwatch session without logging", discard_short_timer)
+        runner.step("Countdown and Pomodoro modes appear in the timer setup", check_timer_modes)
+        runner.step("Finish a stopwatch from the new bottom bar", finish_from_bottom_bar)
         runner.step("Edit activity and search/select a coffee icon, then discard", inspect_activity_icons)
         runner.step("Open Insights and find the activity distribution", inspect_insights)
         runner.step("Open Calendar and find the selected day", inspect_calendar)

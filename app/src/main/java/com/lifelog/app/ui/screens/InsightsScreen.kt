@@ -2,6 +2,7 @@ package com.lifelog.app.ui.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,7 +87,8 @@ private data class BarDatum(val label: String, val valueMs: Long, val highlight:
 fun InsightsScreen(
     ui: AppUiState,
     onOpenSettings: () -> Unit,
-    onOpenTimer: (Long) -> Unit,
+    onOpenActivityActions: (Long) -> Unit,
+    onOpenActivityDetail: (Long) -> Unit,
 ) {
     val now = ui.nowMs
     var periodIndex by rememberSaveable { mutableIntStateOf(1) }
@@ -108,7 +110,7 @@ fun InsightsScreen(
     val totalsByActivity: Map<Long, Long> = buildMap {
         periodLogs.groupBy { it.activityId }.forEach { (id, entries) -> put(id, entries.sumOf { it.durationMs.coerceAtLeast(0L) }) }
         if (active != null && active.sessionStartMs >= range.startMs && active.sessionStartMs < range.endMs) {
-            put(active.activityId, (get(active.activityId) ?: 0L) + active.elapsedMs(now))
+            put(active.activityId, (get(active.activityId) ?: 0L) + activeMsInRange(active, now, range))
         }
     }
     val sortedTotals = totalsByActivity.entries.sortedByDescending { it.value }
@@ -132,7 +134,7 @@ fun InsightsScreen(
                     to.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(),
                 )
                 val sum = ui.data.logs.let { logs -> logsInRange(logs, bucketRange).sumOf { it.durationMs.coerceAtLeast(0L) } } +
-                    if (active != null && active.sessionStartMs >= bucketRange.startMs && active.sessionStartMs < bucketRange.endMs) active.elapsedMs(now) else 0L
+                    if (active != null) activeMsInRange(active, now, bucketRange) else 0L
                 BarDatum("${from.dayOfMonth}-${to.dayOfMonth}", sum, today in from..to && today.monthValue == from.monthValue)
             }
         }
@@ -252,7 +254,10 @@ fun InsightsScreen(
                         sortedTotals.forEach { (activityId, value) ->
                             val activity = ui.data.activities.firstOrNull { it.id == activityId } ?: return@forEach
                             val share = if (total > 0L) value.toFloat() / total.toFloat() else 0f
-                            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onOpenActivityDetail(activityId) },
+                                verticalArrangement = Arrangement.spacedBy(7.dp),
+                            ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     ActivityGlyph(activity.icon, activity.color, size = 34.dp, iconSize = 18.dp)
                                     Text(activity.name, style = MaterialTheme.typography.titleSmall, color = lifeLogColors().textPrimary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -277,7 +282,7 @@ fun InsightsScreen(
                     goalActivities.forEach { activity ->
                         val progress = progressForActivity(activity, ui.data.logs, now, ui.settings.weekStartsMonday, active)
                         if (progress != null) {
-                            LifeCard(onClick = { onOpenTimer(activity.id) }, contentPadding = 15.dp, shape = RoundedCornerShape(22.dp)) {
+                            LifeCard(onClick = { onOpenActivityActions(activity.id) }, contentPadding = 15.dp, shape = RoundedCornerShape(22.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     ActivityGlyph(activity.icon, activity.color, size = 42.dp)
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {

@@ -13,6 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.lifelog.app.LifeLogApp
 import com.lifelog.app.data.LogEntry
+import com.lifelog.app.data.PomodoroAdvance
 import com.lifelog.app.data.TimerMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,13 +66,34 @@ class TimerService : Service() {
             while (isActive) {
                 val timer = repository.data.value.activeTimer ?: break
                 val now = System.currentTimeMillis()
-                if (!timer.paused && timer.mode == TimerMode.COUNTDOWN && timer.isFinished(now)) {
+                if (!timer.paused && timer.isFinished(now)) {
                     val name = repository.data.value.activities.firstOrNull { it.id == timer.activityId }?.name ?: "计时"
-                    val saved: LogEntry? = repository.finishTimer(now)
-                    if (saved != null) TimerNotifications.notifyDone(this@TimerService, name, saved.durationMs)
-                    stopForegroundCompat()
-                    stopSelf()
-                    return@launch
+                    if (timer.mode == TimerMode.COUNTDOWN) {
+                        val saved: LogEntry? = repository.finishTimer(now)
+                        if (saved != null) TimerNotifications.notifyDone(this@TimerService, name, saved.durationMs)
+                        stopForegroundCompat()
+                        stopSelf()
+                        return@launch
+                    }
+                    if (timer.mode == TimerMode.POMODORO) {
+                        when (repository.advancePomodoro(now)) {
+                            PomodoroAdvance.BREAK_STARTED ->
+                                TimerNotifications.notifyEvent(this@TimerService, "专注完成", "$name · 休息 5 分钟，再来一轮。")
+                            PomodoroAdvance.FOCUS_STARTED -> {
+                                val round = repository.data.value.activeTimer?.pomodoroRound ?: 2
+                                TimerNotifications.notifyEvent(this@TimerService, "休息结束", "$name · 开始第 $round 轮专注。")
+                            }
+                            PomodoroAdvance.SESSION_FINISHED ->
+                                TimerNotifications.notifyEvent(this@TimerService, "番茄钟完成", "$name · 今天的番茄钟结束啦。")
+                            PomodoroAdvance.NONE -> Unit
+                        }
+                        if (repository.data.value.activeTimer == null) {
+                            stopForegroundCompat()
+                            stopSelf()
+                            return@launch
+                        }
+                        continue
+                    }
                 }
                 val activity = repository.data.value.activities.firstOrNull { it.id == timer.activityId }
                 val notification = TimerNotifications.buildOngoing(

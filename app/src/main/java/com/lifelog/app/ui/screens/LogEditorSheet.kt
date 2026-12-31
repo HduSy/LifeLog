@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lifelog.app.data.Activity
 import com.lifelog.app.data.LogEntry
+import com.lifelog.app.data.Mood
 import com.lifelog.app.ui.AppUiState
 import com.lifelog.app.ui.components.ActivityGlyph
 import com.lifelog.app.ui.components.RoundIconButton
@@ -93,6 +94,7 @@ fun LogEditorSheet(
     var startMs by rememberSaveable(existing?.id) { mutableLongStateOf(existing?.startMs ?: defaultStart) }
     var endMs by rememberSaveable(existing?.id) { mutableLongStateOf(existing?.endMs ?: defaultEnd) }
     var note by rememberSaveable(existing?.id) { mutableStateOf(existing?.note ?: "") }
+    var mood by rememberSaveable(existing?.id) { mutableStateOf(existing?.mood ?: "") }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
@@ -252,6 +254,28 @@ fun LogEditorSheet(
                     ),
                 )
 
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("心情（可选）", style = MaterialTheme.typography.titleSmall, color = lifeLogColors().textPrimary)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Mood.entries.forEach { option ->
+                            val selected = mood == option.key
+                            Surface(
+                                onClick = { mood = if (selected) "" else option.key },
+                                shape = CircleShape,
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else lifeLogColors().softFill,
+                                border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else Color.Transparent),
+                            ) {
+                                Text(
+                                    "${option.emoji} ${option.label}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else lifeLogColors().textSecondary,
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Button(
                     onClick = {
                         if (valid) {
@@ -263,6 +287,7 @@ fun LogEditorSheet(
                                     endMs = endMs,
                                     durationMs = duration,
                                     note = note.trim(),
+                                    mood = mood,
                                 )
                             )
                         }

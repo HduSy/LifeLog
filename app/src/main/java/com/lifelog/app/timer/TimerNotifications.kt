@@ -65,8 +65,14 @@ object TimerNotifications {
                 if (timer.paused) "已暂停 · 还剩 ${formatTimer(remaining)}"
                 else "倒计时 · 还剩 ${formatTimer(remaining)}"
             }
+            timer.mode == TimerMode.POMODORO -> {
+                val remaining = timer.remainingMs(nowMs) ?: 0L
+                val phase = if (timer.pomodoroBreak) "休息" else "专注 ${timer.pomodoroRound}/${timer.pomodoroRounds}"
+                if (timer.paused) "已暂停 · $phase · 还剩 ${formatTimer(remaining)}"
+                else "番茄钟 · $phase · 还剩 ${formatTimer(remaining)}"
+            }
             timer.paused -> "已暂停 · ${formatTimer(elapsed)}"
-            else -> "正计时 · ${formatTimer(elapsed)}"
+            else -> "秒表 · ${formatTimer(elapsed)}"
         }
         val pauseResume = if (timer.paused) {
             NotificationCompat.Action(R.drawable.ic_notification_play, "继续", serviceIntent(context, TimerService.ACTION_RESUME, REQUEST_PAUSE_RESUME))
@@ -87,11 +93,15 @@ object TimerNotifications {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .addAction(pauseResume)
-            .addAction(NotificationCompat.Action(R.drawable.ic_notification_stop, "结束", serviceIntent(context, TimerService.ACTION_FINISH, REQUEST_FINISH)))
+            .addAction(NotificationCompat.Action(R.drawable.ic_notification_stop, "完成", serviceIntent(context, TimerService.ACTION_FINISH, REQUEST_FINISH)))
             .build()
     }
 
     fun notifyDone(context: Context, activityName: String, durationMs: Long) {
+        notifyEvent(context, "倒计时完成", "$activityName · 已记入 ${formatDuration(durationMs)}")
+    }
+
+    fun notifyEvent(context: Context, title: String, text: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
@@ -104,8 +114,8 @@ object TimerNotifications {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_DONE)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("倒计时完成")
-            .setContentText("$activityName · 已记入 ${formatDuration(durationMs)}")
+            .setContentTitle(title)
+            .setContentText(text)
             .setAutoCancel(true)
             .setContentIntent(pi)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)

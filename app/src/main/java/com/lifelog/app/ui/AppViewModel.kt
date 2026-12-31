@@ -33,7 +33,8 @@ enum class AppTab(val label: String) {
 }
 
 sealed interface Overlay {
-    data class Timer(val activityId: Long? = null) : Overlay
+    data class Timer(val activityId: Long? = null, val initialMode: TimerMode? = null) : Overlay
+    data class ActivityActions(val activityId: Long) : Overlay
     data class ActivityEditor(val activityId: Long? = null) : Overlay
     data class LogEditor(
         val logId: Long? = null,
@@ -72,6 +73,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _overlay = MutableStateFlow<Overlay?>(null)
     val overlay: StateFlow<Overlay?> = _overlay.asStateFlow()
 
+    private val _activityDetailId = MutableStateFlow<Long?>(null)
+    val activityDetailId: StateFlow<Long?> = _activityDetailId.asStateFlow()
+
     private var lastActiveTimer: ActiveTimer? = null
 
     init {
@@ -102,7 +106,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _overlay.value = null
     }
 
-    fun openTimer(activityId: Long? = null) {
+    fun openTimer(activityId: Long? = null, initialMode: TimerMode? = null) {
         val running = repo.data.value.activeTimer
         if (running != null) {
             _overlay.value = Overlay.Timer(running.activityId)
@@ -113,7 +117,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             toast("先选择一个活动")
             return
         }
-        _overlay.value = Overlay.Timer(activityId)
+        _overlay.value = Overlay.Timer(activityId, initialMode)
+    }
+
+    fun openActivityActions(activityId: Long) {
+        _overlay.value = Overlay.ActivityActions(activityId)
+    }
+
+    fun openActivityDetail(activityId: Long) {
+        _activityDetailId.value = activityId
+        _overlay.value = null
+    }
+
+    fun closeActivityDetail() {
+        _activityDetailId.value = null
     }
 
     fun openActivityEditor(activityId: Long? = null) {
@@ -196,9 +213,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // ----------------------------------------------------------------- timer
 
-    fun startTimer(activityId: Long, mode: TimerMode, countdownMinutes: Int) {
+    fun startTimer(activityId: Long, mode: TimerMode, countdownMinutes: Int, mood: String = "") {
         viewModelScope.launch {
-            val timer = repo.startTimer(activityId, mode, countdownMinutes, System.currentTimeMillis())
+            val timer = repo.startTimer(activityId, mode, countdownMinutes, System.currentTimeMillis(), mood)
             if (timer == null) {
                 toast("无法开始计时")
             } else {
@@ -223,11 +240,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun finishTimer() {
         viewModelScope.launch {
+            val wasBreak = repo.data.value.activeTimer?.isPomodoroBreak == true
             val saved = repo.finishTimer(System.currentTimeMillis())
             TimerService.stop(app)
             _overlay.value = null
-            if (saved != null) toast("已记录 ${formatDuration(saved.durationMs)}") else toast("计时太短，未记录")
+            when {
+                saved != null -> toast("已记录 ${formatDuration(saved.durationMs)}")
+                wasBreak -> toast("番茄钟已结束")
+                else -> toast("计时太短，未记录")
+            }
         }
+    }
+
+    fun discardTimer() {
+        viewModelScope.launch {
+            repo.discardTimer()
+            TimerService.stop(app)
+            if (_overlay.value is Overlay.Timer) _overlay.value = null
+            toast("已丢弃本次计时")
+        }
+    }
+
+    fun setTimerMood(mood: String) {
+        viewModelScope.launch { repo.setTimerMood(mood) }
     }
 
     // -------------------------------------------------------------- settings

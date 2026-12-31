@@ -54,8 +54,8 @@ import com.lifelog.app.util.currentStreak
 fun ActivitiesScreen(
     ui: AppUiState,
     onNewActivity: () -> Unit,
-    onEditActivity: (Long) -> Unit,
-    onOpenTimer: (Long) -> Unit,
+    onOpenActivityActions: (Long) -> Unit,
+    onOpenActiveTimer: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val data = ui.data
@@ -164,8 +164,8 @@ fun ActivitiesScreen(
                                 progress = progress,
                                 streak = if (activity.goalPeriod == com.lifelog.app.data.GoalPeriod.DAILY) currentStreak(activity, data.logs, ui.nowMs, ui.settings.weekStartsMonday, data.activeTimer) else 0,
                                 isActive = activeId == activity.id,
-                                onClick = { onEditActivity(activity.id) },
-                                onPlay = { onOpenTimer(activity.id) },
+                                onClick = { onOpenActivityActions(activity.id) },
+                                onPlay = { if (activeId == activity.id) onOpenActiveTimer() else onOpenActivityActions(activity.id) },
                                 modifier = Modifier.weight(1f),
                             )
                         }

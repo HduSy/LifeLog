@@ -41,7 +41,8 @@ class LifeLogDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_
                 start_ms INTEGER NOT NULL,
                 end_ms INTEGER NOT NULL,
                 duration_ms INTEGER NOT NULL,
-                note TEXT NOT NULL DEFAULT ''
+                note TEXT NOT NULL DEFAULT '',
+                mood TEXT NOT NULL DEFAULT ''
             )
             """.trimIndent()
         )
@@ -50,11 +51,14 @@ class LifeLogDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Version 1 is the initial schema. Future releases add explicit migrations here.
+        if (oldVersion < 2) {
+            // Mood was added for the timer and manual-log editor. Existing rows stay blank.
+            db.execSQL("ALTER TABLE logs ADD COLUMN mood TEXT NOT NULL DEFAULT ''")
+        }
     }
 
     companion object {
         const val DB_NAME = "lifelog.db"
-        const val DB_VERSION = 1
+        const val DB_VERSION = 2
     }
 }

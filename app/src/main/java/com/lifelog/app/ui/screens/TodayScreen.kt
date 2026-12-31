@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lifelog.app.data.Activity
+import com.lifelog.app.data.Mood
 import com.lifelog.app.data.GoalKind
 import com.lifelog.app.data.TimerMode
 import com.lifelog.app.ui.AppUiState
@@ -75,7 +76,7 @@ import java.util.Locale
 @Composable
 fun TodayScreen(
     ui: AppUiState,
-    onOpenTimer: (Long) -> Unit,
+    onOpenActivityActions: (Long) -> Unit,
     onOpenActiveTimer: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
@@ -157,6 +158,7 @@ fun TodayScreen(
                     remainingMs = active.remainingMs(now),
                     paused = active.paused,
                     mode = active.mode,
+                    isBreak = active.isPomodoroBreak,
                     onOpen = onOpenActiveTimer,
                     onPause = onPause,
                     onResume = onResume,
@@ -185,7 +187,13 @@ fun TodayScreen(
                     contentPadding = PaddingValues(end = 4.dp),
                 ) {
                     items(quickActivities, key = { it.id }) { activity ->
-                        StartActivityCard(activity = activity, isCurrent = active?.activityId == activity.id, onClick = { onOpenTimer(activity.id) })
+                        StartActivityCard(
+                            activity = activity,
+                            isCurrent = active?.activityId == activity.id,
+                            onClick = {
+                                if (active?.activityId == activity.id) onOpenActiveTimer() else onOpenActivityActions(activity.id)
+                            },
+                        )
                     }
                 }
             }
@@ -201,7 +209,7 @@ fun TodayScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     goals.forEach { (activity, progress) ->
-                        LifeCard(onClick = { onOpenTimer(activity.id) }, contentPadding = 14.dp, shape = RoundedCornerShape(22.dp)) {
+                        LifeCard(onClick = { onOpenActivityActions(activity.id) }, contentPadding = 14.dp, shape = RoundedCornerShape(22.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 ActivityGlyph(activity.icon, activity.color, size = 42.dp)
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -244,6 +252,7 @@ fun TodayScreen(
                         durationMs = log.durationMs,
                         activity = activity,
                         note = log.note,
+                        moodKey = log.mood,
                         use24Hour = ui.settings.use24Hour,
                         onClick = { onEditLog(log.id) },
                     )
@@ -318,6 +327,7 @@ private fun ActiveTimerCard(
     remainingMs: Long?,
     paused: Boolean,
     mode: TimerMode,
+    isBreak: Boolean,
     onOpen: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
@@ -336,12 +346,22 @@ private fun ActiveTimerCard(
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Box(Modifier.size(7.dp).clip(CircleShape).background(if (paused) Color(0xFFB8872C) else color))
-                        Text(if (paused) "已暂停" else if (mode == TimerMode.COUNTDOWN) "倒计时中" else "正在计时", style = MaterialTheme.typography.labelMedium, color = color)
+                        Text(
+                            when {
+                                paused -> "已暂停"
+                                isBreak -> "休息中"
+                                mode == TimerMode.COUNTDOWN -> "倒计时中"
+                                mode == TimerMode.POMODORO -> "番茄钟中"
+                                else -> "正在计时"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = color,
+                        )
                     }
                     Text(activity.name, style = MaterialTheme.typography.titleLarge, color = lifeLogColors().textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Text(
-                    text = if (mode == TimerMode.COUNTDOWN) formatTimer(remainingMs ?: 0L) else formatTimer(elapsedMs),
+                    text = if (mode == TimerMode.COUNTDOWN || mode == TimerMode.POMODORO) formatTimer(remainingMs ?: 0L) else formatTimer(elapsedMs),
                     style = MaterialTheme.typography.titleLarge,
                     color = lifeLogColors().textPrimary,
                 )
@@ -412,6 +432,7 @@ fun TimelineLogCard(
     durationMs: Long,
     activity: Activity,
     note: String,
+    moodKey: String = "",
     use24Hour: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -423,6 +444,7 @@ fun TimelineLogCard(
                 Text(activity.name, style = MaterialTheme.typography.titleMedium, color = lifeLogColors().textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     text = buildString {
+                        Mood.fromKey(moodKey)?.let { append("${it.emoji} ") }
                         append(formatClock(logStarter, use24Hour))
                         if (note.isNotBlank()) append(" · ${note.trim()}")
                     },

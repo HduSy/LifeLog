@@ -105,6 +105,23 @@ class StatsTest {
     }
 
     @Test
+    fun pomodoroBreak_doesNotCountAsActivityTime() {
+        val activity = Activity(id = 1, name = "阅读", icon = "menu_book", color = 0, categoryId = null,
+            goalPeriod = GoalPeriod.DAILY, goalKind = GoalKind.TARGET, goalMinutes = 30)
+        val start = ms(2026, 12, 31, 9, 0)
+        val timer = ActiveTimer(
+            activityId = 1,
+            mode = TimerMode.POMODORO,
+            startedAtMs = start,
+            sessionStartMs = start,
+            targetMs = 5 * 60_000L,
+            pomodoroBreak = true,
+        )
+        val progress = progressForActivity(activity, emptyList(), start + 3 * 60_000L, true, timer, zone)!!
+        assertEquals(0L, progress.progressMs)
+    }
+
+    @Test
     fun stoppedLogKeepsExactDurationAcrossWeekBoundary() {
         val logs = listOf(
             log(1, 1, ms(2026, 12, 27, 10), 40), // Sunday before the Monday-start week
