@@ -10,9 +10,9 @@
     "abi": "arm64-v8a",
     "resolution": "1220x2656"
   },
-  "startedAt": "2026-12-31T07:41:14.268552+00:00",
-  "finishedAt": "2026-12-31T07:47:03.389852+00:00",
-  "durationSeconds": 349.1,
+  "startedAt": "2026-12-31T08:41:47.986171+00:00",
+  "finishedAt": "2026-12-31T08:48:07.759630+00:00",
+  "durationSeconds": 379.8,
   "result": "passed",
   "steps": [
     {
@@ -28,7 +28,7 @@
     {
       "name": "Start stopwatch, foreground service and notification",
       "status": "passed",
-      "seconds": 7.3
+      "seconds": 7.4
     },
     {
       "name": "Record mood and enter full-screen focus mode",
@@ -43,22 +43,22 @@
     {
       "name": "Leave timer running, finish from Today, save one log",
       "status": "passed",
-      "seconds": 8.0
+      "seconds": 8.1
     },
     {
       "name": "Add a 45-minute manual log for another activity",
       "status": "passed",
-      "seconds": 26.0
+      "seconds": 26.2
     },
     {
       "name": "Open activity statistics and verify the saved mood",
       "status": "passed",
-      "seconds": 26.3
+      "seconds": 26.4
     },
     {
       "name": "Abandon a short stopwatch session without logging",
       "status": "passed",
-      "seconds": 29.1
+      "seconds": 28.9
     },
     {
       "name": "Countdown and Pomodoro modes appear in the timer setup",
@@ -68,12 +68,12 @@
     {
       "name": "Finish a stopwatch from the new bottom bar",
       "status": "passed",
-      "seconds": 23.3
+      "seconds": 23.2
     },
     {
       "name": "Edit activity and search/select a coffee icon, then discard",
       "status": "passed",
-      "seconds": 35.8
+      "seconds": 35.9
     },
     {
       "name": "Open Insights and find the activity distribution",
@@ -83,7 +83,7 @@
     {
       "name": "Switch year chart views and select a month",
       "status": "passed",
-      "seconds": 75.4
+      "seconds": 75.8
     },
     {
       "name": "Open Calendar and find the selected day",
@@ -93,14 +93,19 @@
     {
       "name": "Open Settings and close it",
       "status": "passed",
-      "seconds": 14.3
+      "seconds": 14.4
+    },
+    {
+      "name": "Reorder home activities by dragging and verify",
+      "status": "passed",
+      "seconds": 29.9
     },
     {
       "name": "Clear test data and leave a clean Today screen",
       "status": "passed",
-      "seconds": 4.9
+      "seconds": 4.8
     }
   ],
   "apk": "dist/LifeLog-1.0.0.apk",
-  "apkSha256": "d5162bc6a250d48e1f468a0612b4f4e0bc6581124767e9d96726c5056e086987"
+  "apkSha256": "6a3acf56ef743da7635cf258148b2fba438c1de553d6de9299012784a3ce444f"
 }

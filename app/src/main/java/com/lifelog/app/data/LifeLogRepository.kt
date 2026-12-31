@@ -197,6 +197,35 @@ class LifeLogRepository(context: Context) {
         }
     }
 
+    /** Applies the visible home order; archived activities are kept after the active items. */
+    suspend fun reorderActivities(orderedIds: List<Long>) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val db = helper.writableDatabase
+            val all = _data.value.activities
+            val activeById = all.filter { !it.archived }.associateBy { it.id }
+            val orderedActive = orderedIds.mapNotNull { activeById[it] }.distinctBy { it.id }
+            val orderedActiveIds = orderedActive.map { it.id }.toSet()
+            val remainingActive = activeById.values.filter { it.id !in orderedActiveIds }.sortedBy { it.sortOrder }
+            val archived = all.filter { it.archived }.sortedBy { it.sortOrder }
+
+            db.beginTransaction()
+            try {
+                (orderedActive + remainingActive + archived).forEachIndexed { index, activity ->
+                    db.update(
+                        "activities",
+                        ContentValues().apply { put("sort_order", index) },
+                        "id = ?",
+                        arrayOf(activity.id.toString()),
+                    )
+                }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+            reloadLocked()
+        }
+    }
+
     /** Refuses to delete an activity that owns history; archiving keeps that history instead. */
     suspend fun deleteActivity(activityId: Long): Boolean = withContext(Dispatchers.IO) {
         mutex.withLock {

@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lifelog.app.data.ThemeModeOption
 import com.lifelog.app.ui.screens.ActivitiesScreen
+import com.lifelog.app.ui.screens.ActivityManagerScreen
 import com.lifelog.app.ui.screens.ActivityActionsSheet
 import com.lifelog.app.ui.screens.ActivityDetailScreen
 import com.lifelog.app.ui.screens.ActivityEditorSheet
@@ -61,6 +62,7 @@ fun LifeLogRoot(vm: AppViewModel = viewModel()) {
     val currentTab by vm.tab.collectAsState()
     val overlay by vm.overlay.collectAsState()
     val activityDetailId by vm.activityDetailId.collectAsState()
+    val activityManagerOpen by vm.activityManagerOpen.collectAsState()
 
     LifeLogTheme(themeMode = ui.settings.themeMode) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -86,7 +88,7 @@ fun LifeLogRoot(vm: AppViewModel = viewModel()) {
                     containerColor = MaterialTheme.colorScheme.background,
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     bottomBar = {
-                        if (activityDetailId == null) LifeBottomBar(selected = currentTab, onSelect = vm::selectTab)
+                        if (activityDetailId == null && !activityManagerOpen) LifeBottomBar(selected = currentTab, onSelect = vm::selectTab)
                     },
                 ) { innerPadding ->
                     Box(
@@ -94,7 +96,7 @@ fun LifeLogRoot(vm: AppViewModel = viewModel()) {
                             .fillMaxSize()
                             .padding(innerPadding)
                             .statusBarsPadding()
-                            .then(if (activityDetailId != null) Modifier.navigationBarsPadding() else Modifier),
+                            .then(if (activityDetailId != null || activityManagerOpen) Modifier.navigationBarsPadding() else Modifier),
                     ) {
                         if (activityDetailId != null) {
                             val detailId = activityDetailId!!
@@ -107,6 +109,18 @@ fun LifeLogRoot(vm: AppViewModel = viewModel()) {
                                 onEditLog = { id -> vm.openLogEditor(logId = id) },
                                 onAddLog = { vm.openLogEditor(activityId = detailId) },
                             )
+                        } else if (activityManagerOpen) {
+                            ActivityManagerScreen(
+                                ui = ui,
+                                onBack = vm::closeActivityManager,
+                                onNewActivity = { vm.openActivityEditor() },
+                                onEditActivity = { vm.openActivityEditor(it) },
+                                onReorder = vm::reorderActivities,
+                                onOpenAllActivities = {
+                                    vm.closeActivityManager()
+                                    vm.selectTab(AppTab.ACTIVITIES)
+                                },
+                            )
                         } else when (currentTab) {
                             AppTab.TODAY -> TodayScreen(
                                 ui = ui,
@@ -118,7 +132,7 @@ fun LifeLogRoot(vm: AppViewModel = viewModel()) {
                                 onAddLog = { vm.openLogEditor() },
                                 onEditLog = { id -> vm.openLogEditor(logId = id) },
                                 onOpenSettings = vm::openSettings,
-                                onOpenActivities = { vm.selectTab(AppTab.ACTIVITIES) },
+                                onOpenActivities = vm::openActivityManager,
                             )
                             AppTab.ACTIVITIES -> ActivitiesScreen(
                                 ui = ui,

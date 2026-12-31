@@ -76,6 +76,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _activityDetailId = MutableStateFlow<Long?>(null)
     val activityDetailId: StateFlow<Long?> = _activityDetailId.asStateFlow()
 
+    private val _activityManagerOpen = MutableStateFlow(false)
+    val activityManagerOpen: StateFlow<Boolean> = _activityManagerOpen.asStateFlow()
+
     private var lastActiveTimer: ActiveTimer? = null
 
     init {
@@ -125,12 +128,28 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openActivityDetail(activityId: Long) {
+        _activityManagerOpen.value = false
         _activityDetailId.value = activityId
         _overlay.value = null
     }
 
     fun closeActivityDetail() {
         _activityDetailId.value = null
+    }
+
+    fun openActivityManager() {
+        _overlay.value = null
+        _activityManagerOpen.value = true
+    }
+
+    fun closeActivityManager() {
+        _activityManagerOpen.value = false
+    }
+
+    fun reorderActivities(orderedIds: List<Long>) {
+        viewModelScope.launch {
+            repo.reorderActivities(orderedIds)
+        }
     }
 
     fun openActivityEditor(activityId: Long? = null) {

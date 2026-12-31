@@ -563,6 +563,41 @@ def build_flow(device: Device, runner: Runner) -> Callable[[], None]:
         device.tap_desc("关闭")
         device.wait_text("每一天，都有迹可循", 8)
 
+    def reorder_home_activities() -> None:
+        device.tap_bottom_tab("今天")
+        device.wait_text("今日已记录", 8)
+        device.tap_text("管理")
+        device.wait_text("活动管理", 8)
+        device.wait_text("拖拽右侧手柄排序", 8)
+        reading = device.wait_desc("拖动排序：阅读", 8)
+        sports = device.wait_desc("拖动排序：运动", 8)
+        if reading.center[1] >= sports.center[1]:
+            raise TestFailure("reading should start above sports")
+        device.shell(
+            "input", "swipe",
+            str(reading.center[0]), str(reading.center[1]),
+            str(sports.center[0]), str(sports.center[1]),
+            "900",
+        )
+        time.sleep(1.0)
+        reading_after = device.wait_desc("拖动排序：阅读", 8)
+        sports_after = device.wait_desc("拖动排序：运动", 8)
+        if reading_after.center[1] <= sports_after.center[1]:
+            raise TestFailure("drag did not move reading below sports")
+
+        device.tap_desc("返回")
+        device.wait_text("今日已记录", 8)
+        nodes = device.dump_nodes()
+        heading = next((n for n in nodes if n.text == "开始一项活动"), None)
+        goals = next((n for n in nodes if n.text == "今日目标" and heading and n.bounds[1] > heading.bounds[1]), None)
+        if heading is None or goals is None:
+            raise TestFailure("home sections not found for order check")
+        quick = {n.text: n for n in nodes if n.text in ("阅读", "运动") and heading.bounds[1] < n.bounds[1] < goals.bounds[1]}
+        if "阅读" not in quick or "运动" not in quick:
+            raise TestFailure("quick activities not found for order check")
+        if quick["运动"].bounds[0] >= quick["阅读"].bounds[0]:
+            raise TestFailure("home cards did not follow the dragged order")
+
     def finish() -> None:
         device.shell("am", "force-stop", PKG, check=False)
         device.shell("pm", "clear", PKG)
@@ -592,6 +627,7 @@ def build_flow(device: Device, runner: Runner) -> Callable[[], None]:
         runner.step("Switch year chart views and select a month", inspect_year_insights)
         runner.step("Open Calendar and find the selected day", inspect_calendar)
         runner.step("Open Settings and close it", inspect_settings)
+        runner.step("Reorder home activities by dragging and verify", reorder_home_activities)
         runner.step("Clear test data and leave a clean Today screen", finish)
 
     return flow
