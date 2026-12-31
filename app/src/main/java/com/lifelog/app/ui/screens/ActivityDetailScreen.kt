@@ -509,17 +509,16 @@ private fun ActivityLogsTab(ui: AppUiState, activity: Activity, onEditLog: (Long
 @Composable
 private fun GoalCard(activity: Activity, progress: com.lifelog.app.util.GoalProgress, accent: Color, streak: Int, bestStreak: Int) {
     val periodLabel = when (activity.goalPeriod) {
-        GoalPeriod.DAILY -> "每天目标"
-        GoalPeriod.WEEKLY -> "每周目标"
-        GoalPeriod.MONTHLY -> "每月目标"
+        GoalPeriod.DAILY -> if (activity.goalKind == GoalKind.LIMIT) "每天上限" else "每天目标"
+        GoalPeriod.WEEKLY -> if (activity.goalKind == GoalKind.LIMIT) "每周上限" else "每周目标"
+        GoalPeriod.MONTHLY -> if (activity.goalKind == GoalKind.LIMIT) "每月上限" else "每月目标"
         GoalPeriod.NONE -> "目标"
     }
     val targetText = formatDuration(progress.targetMs)
     val status = when {
         progress.kind == GoalKind.TARGET && progress.achieved -> "已达成"
-        progress.kind == GoalKind.LIMIT && progress.achieved -> "还在上限内"
-        progress.kind == GoalKind.LIMIT -> "已超出 ${formatDuration((-progress.remainingMs).coerceAtLeast(0L))}"
-        else -> "距离目标还差 ${formatDuration(progress.remainingMs.coerceAtLeast(0L))}"
+        progress.kind == GoalKind.TARGET -> "距离目标还差 ${formatDuration(progress.remainingMs.coerceAtLeast(0L))}"
+        else -> progress.limitStatus
     }
     LifeCard(contentPadding = 18.dp, shape = RoundedCornerShape(28.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -528,9 +527,9 @@ private fun GoalCard(activity: Activity, progress: com.lifelog.app.util.GoalProg
                     Text(periodLabel, style = MaterialTheme.typography.titleLarge, color = lifeLogColors().textPrimary)
                     Text("$targetText · $status", style = MaterialTheme.typography.bodySmall, color = lifeLogColors().textSecondary)
                 }
-                GoalRing(ratio = progress.ratio, accent = accent, size = 66.dp)
+                GoalRing(ratio = progress.displayRatio, accent = accent, size = 66.dp)
             }
-            ProgressTrack(ratio = if (activity.goalKind == GoalKind.LIMIT) progress.ratio else progress.ratio, color = accent, height = 8.dp)
+            ProgressTrack(ratio = progress.displayRatio, color = accent, height = 8.dp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LabelPill(
                     text = when (activity.goalKind) {

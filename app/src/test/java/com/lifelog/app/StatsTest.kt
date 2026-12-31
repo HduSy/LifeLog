@@ -136,6 +136,32 @@ class StatsTest {
     }
 
     @Test
+    fun limitGoal_displaysRemainingBalance() {
+        val activity = Activity(id = 1, name = "炉石", icon = "circle", color = 0, categoryId = null,
+            goalPeriod = GoalPeriod.DAILY, goalKind = GoalKind.LIMIT, goalMinutes = 60)
+        val now = ms(2026, 12, 31, 20, 0)
+
+        val empty = progressForActivity(activity, emptyList(), now, true, zone = zone)!!
+        assertEquals(1f, empty.balanceRatio)
+        assertEquals(1f, empty.displayRatio)
+        assertEquals("余额 1小时", empty.limitStatus)
+
+        val half = progressForActivity(activity, listOf(log(1, 1, ms(2026, 12, 31, 9, 0), 30)), now, true, zone = zone)!!
+        assertEquals(0.5f, half.balanceRatio)
+        assertEquals(0.5f, half.displayRatio)
+        assertEquals("余额 30分钟", half.limitStatus)
+
+        val exact = progressForActivity(activity, listOf(log(1, 1, ms(2026, 12, 31, 9, 0), 60)), now, true, zone = zone)!!
+        assertEquals(0f, exact.displayRatio)
+        assertEquals("余额 0分钟", exact.limitStatus)
+
+        val over = progressForActivity(activity, listOf(log(1, 1, ms(2026, 12, 31, 9, 0), 90)), now, true, zone = zone)!!
+        assertTrue(over.overLimit)
+        assertEquals(0f, over.displayRatio)
+        assertEquals("已超出 30分钟", over.limitStatus)
+    }
+
+    @Test
     fun runningTimer_countsTowardItsSessionDay() {
         val activity = Activity(id = 1, name = "写作", icon = "edit", color = 0, categoryId = null,
             goalPeriod = GoalPeriod.DAILY, goalKind = GoalKind.TARGET, goalMinutes = 60)

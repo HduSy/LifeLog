@@ -35,6 +35,18 @@ data class GoalProgress(
         GoalKind.LIMIT -> progressMs <= targetMs
     }
     val remainingMs: Long get() = targetMs - progressMs
+
+    /** Upper-limit goals are shown as a remaining budget rather than completion progress. */
+    val isLimit: Boolean get() = kind == GoalKind.LIMIT
+    val overLimit: Boolean get() = isLimit && rawRatio > 1f
+    val balanceMs: Long get() = (targetMs - progressMs).coerceAtLeast(0L)
+    val balanceRatio: Float get() = if (targetMs <= 0L) 0f else (balanceMs.toFloat() / targetMs).coerceIn(0f, 1f)
+    val displayRatio: Float get() = if (isLimit) balanceRatio else ratio
+    val limitStatus: String get() = if (overLimit) {
+        "已超出 ${formatDuration((-remainingMs).coerceAtLeast(0L))}"
+    } else {
+        "余额 ${formatDuration(balanceMs)}"
+    }
 }
 
 fun periodRange(period: GoalPeriod, nowMs: Long, weekStartsMonday: Boolean, zone: ZoneId = ZoneId.systemDefault()): PeriodRange? {

@@ -97,7 +97,9 @@ fun TodayScreen(
     val liveActivity = active?.let { timer -> data.activities.firstOrNull { it.id == timer.activityId } }
     val goalActivities = data.activities.filter { !it.archived && it.goalPeriod == com.lifelog.app.data.GoalPeriod.DAILY && it.hasGoal }
     val goals = goalActivities.mapNotNull { activity -> progressForActivity(activity, data.logs, now, ui.settings.weekStartsMonday, active)?.let { activity to it } }
-    val reachedGoals = goals.count { it.second.achieved }
+    val targetGoals = goals.filter { it.second.kind == GoalKind.TARGET }
+    val limitGoals = goals.filter { it.second.kind == GoalKind.LIMIT }
+    val reachedTargets = targetGoals.count { it.second.achieved }
     val quickActivities = data.activities.filter { !it.archived }.sortedBy { it.sortOrder }
     val hour = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).hour
     val greeting = when (hour) {
@@ -143,8 +145,8 @@ fun TodayScreen(
             TodayHeroCard(
                 totalMs = total,
                 sessions = todayLogs.size,
-                reachedGoals = reachedGoals,
-                totalGoals = goals.size,
+                reachedGoals = reachedTargets,
+                totalGoals = targetGoals.size,
                 hasActive = active != null,
                 activePaused = active?.paused == true,
             )
@@ -204,7 +206,12 @@ fun TodayScreen(
             item {
                 SectionHeader(
                     title = "今日目标",
-                    actionLabel = if (reachedGoals == goals.size) "全部达成" else "$reachedGoals / ${goals.size} 达成",
+                    actionLabel = when {
+                        targetGoals.isEmpty() -> "上限 ${limitGoals.size} 项"
+                        limitGoals.isNotEmpty() -> "$reachedTargets / ${targetGoals.size} 达成"
+                        reachedTargets == targetGoals.size -> "全部达成"
+                        else -> "$reachedTargets / ${targetGoals.size} 达成"
+                    },
                 )
             }
             item {
@@ -217,12 +224,24 @@ fun TodayScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(activity.name, style = MaterialTheme.typography.titleSmall, color = lifeLogColors().textPrimary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(
-                                            text = if (progress.achieved) "已达成" else if (progress.kind == GoalKind.LIMIT) "还可 ${formatDuration(progress.remainingMs.coerceAtLeast(0L))}" else formatDuration(progress.progressMs),
+                                            text = when {
+                                                progress.isLimit -> progress.limitStatus
+                                                progress.achieved -> "已达成"
+                                                else -> formatDuration(progress.progressMs)
+                                            },
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = if (progress.achieved) colorOf(activity.color) else lifeLogColors().textSecondary,
+                                            color = when {
+                                                progress.overLimit -> MaterialTheme.colorScheme.error
+                                                progress.achieved -> colorOf(activity.color)
+                                                else -> lifeLogColors().textSecondary
+                                            },
                                         )
                                     }
-                                    ProgressTrack(ratio = progress.ratio, color = if (progress.kind == GoalKind.LIMIT && progress.rawRatio > 1f) MaterialTheme.colorScheme.error else colorOf(activity.color), height = 7.dp)
+                                    ProgressTrack(
+                                        ratio = progress.displayRatio,
+                                        color = if (progress.overLimit) MaterialTheme.colorScheme.error else colorOf(activity.color),
+                                        height = 7.dp,
+                                    )
                                 }
                             }
                         }

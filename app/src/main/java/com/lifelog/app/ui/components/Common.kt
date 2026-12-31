@@ -317,13 +317,12 @@ fun GoalBlock(
     showPeriod: Boolean = true,
 ) {
     val color = colorOf(activity.color)
-    val overLimit = progress.kind == GoalKind.LIMIT && progress.rawRatio > 1f
+    val overLimit = progress.overLimit
     val barColor = if (overLimit) MaterialTheme.colorScheme.error else color
     val status = when {
         progress.kind == GoalKind.TARGET && progress.achieved -> "已达成"
         progress.kind == GoalKind.TARGET -> "还差 ${formatDuration(progress.remainingMs)}"
-        overLimit -> "已超出 ${formatDuration(-progress.remainingMs)}"
-        else -> "还在上限内"
+        else -> progress.limitStatus
     }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -333,13 +332,13 @@ fun GoalBlock(
                 color = lifeLogColors().textSecondary,
             )
             Text(
-                text = if (showPeriod) status else "${progressPercent(progress.ratio)}%",
+                text = if (showPeriod) status else "${progressPercent(progress.displayRatio)}%",
                 style = MaterialTheme.typography.labelMedium,
                 color = if (overLimit) MaterialTheme.colorScheme.error else barColor,
                 maxLines = 1,
             )
         }
-        ProgressTrack(ratio = progress.ratio, color = barColor)
+        ProgressTrack(ratio = progress.displayRatio, color = barColor)
     }
 }
 

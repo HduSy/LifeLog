@@ -667,7 +667,7 @@ private fun TimerGoalCard(
     outlineColor: Color,
 ) {
     val progress = progressForActivity(activity, ui.data.logs, ui.nowMs, ui.settings.weekStartsMonday, active) ?: return
-    val overLimit = progress.kind == GoalKind.LIMIT && progress.rawRatio > 1f
+    val overLimit = progress.overLimit
     val cardColor = if (overLimit) MaterialTheme.colorScheme.errorContainer else lifeLogColors().card
     val textColor = if (overLimit) MaterialTheme.colorScheme.onErrorContainer else foreground
     Surface(
@@ -687,22 +687,21 @@ private fun TimerGoalCard(
                     Text(
                         when {
                             progress.kind == GoalKind.TARGET && progress.achieved -> "已达成"
-                            progress.kind == GoalKind.LIMIT && overLimit -> "已超出 ${formatDuration((-progress.remainingMs).coerceAtLeast(0L))}"
-                            progress.kind == GoalKind.LIMIT -> "还可用 ${formatDuration(progress.remainingMs.coerceAtLeast(0L))}"
-                            else -> "距离目标还差 ${formatDuration(progress.remainingMs.coerceAtLeast(0L))}"
+                            progress.kind == GoalKind.TARGET -> "距离目标还差 ${formatDuration(progress.remainingMs.coerceAtLeast(0L))}"
+                            else -> progress.limitStatus
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = secondary,
                     )
                 }
                 Text(
-                    "${(progress.ratio * 100f).toInt()}%",
+                    "${(progress.displayRatio * 100f).toInt()}%",
                     style = MaterialTheme.typography.headlineSmall,
                     color = if (overLimit) MaterialTheme.colorScheme.error else accent,
                 )
             }
             com.lifelog.app.ui.components.ProgressTrack(
-                ratio = progress.ratio,
+                ratio = progress.displayRatio,
                 color = if (overLimit) MaterialTheme.colorScheme.error else accent,
                 height = 7.dp,
             )
