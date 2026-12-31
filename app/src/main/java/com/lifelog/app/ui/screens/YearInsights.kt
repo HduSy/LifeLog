@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -66,6 +67,7 @@ import com.lifelog.app.ui.components.LifeCard
 import com.lifelog.app.ui.components.ProgressTrack
 import com.lifelog.app.ui.components.colorOf
 import com.lifelog.app.ui.theme.lifeLogColors
+import com.lifelog.app.ui.theme.isLifeLogDarkTheme
 import com.lifelog.app.util.HourBucket
 import com.lifelog.app.util.PeriodRange
 import com.lifelog.app.util.activityTotalsIncludingActive
@@ -417,6 +419,7 @@ private fun YearDetailCard(
         YearChart.MONTHS, YearChart.RING -> "${year}年${selectedMonth}月"
         YearChart.HOURS -> formatHourRange(selectedHour, use24Hour)
     }
+    val unselectedVeil = if (isLifeLogDarkTheme()) 0.16f else 0.48f
     LifeCard(contentPadding = 18.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -437,12 +440,23 @@ private fun YearDetailCard(
                     val activity = activities.firstOrNull { it.id == entry.key } ?: return@forEach
                     val share = if (detailTotal > 0L) entry.value.toFloat() / detailTotal.toFloat() else 0f
                     val isSelected = chart == YearChart.DISTRIBUTION && entry.key == selectedActivityId
+                    val isUnselected = chart == YearChart.DISTRIBUTION && selectedActivityId != null && !isSelected
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .clickable { onOpenActivityDetail(activity.id) }
-                            .padding(horizontal = if (isSelected) 8.dp else 0.dp, vertical = 2.dp),
+                            .then(
+                                if (isUnselected) {
+                                    Modifier.drawWithContent {
+                                        drawContent()
+                                        drawRect(Color.White.copy(alpha = unselectedVeil))
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .padding(vertical = 2.dp),
                         verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
