@@ -1,0 +1,57 @@
+evidence_id: ev_23ee464d8715338005da9031576ccac51649636a390a319863bf258ee95717d8
+evidence_format: 2
+subject:
+  identity:
+    kind: file
+    sha256: aeedfe1f5149d4d74d0f0fae6132dc92cebd96430ef464adcc290873fe3b2b2c
+    selection: null
+    format: apk
+    architecture: null
+  name: native-arm64.apk
+  local_path: apk/splits/native-arm64.apk
+provider:
+  id: flutter
+  name: Flutter build identification
+  version: null
+analysis_profile: null
+predicate_type: rea.analysis
+operation: identify_flutter_build
+parameters:
+  path: apk/splits/native-arm64.apk
+raw_result: null
+normalized_result:
+  target:
+    path: apk/splits/native-arm64.apk
+    bytes: 12583791
+    sha256: aeedfe1f5149d4d74d0f0fae6132dc92cebd96430ef464adcc290873fe3b2b2c
+  flutter_detected: true
+  abis[1]:
+    - abi: arm64-v8a
+      libapp:
+        present: true
+        bytes: 15664008
+        sha256: 5a6ae9b5fc05d3d616c2e2029268d6240389bdd7f41c2236ca2f9578971636af
+        elf_header_valid: true
+        snapshot_hash_sources: 1
+        snapshot_hash_candidates[1]: 0451907c2eaa8467e848c0067bfe8ed4
+        snapshot_hash: 0451907c2eaa8467e848c0067bfe8ed4
+      libflutter:
+        present: true
+        bytes: 11747864
+        sha256: 9cad0ddc4fb535c7d53b4bb19e81af863fc9dbc0407277d3af089a1a2f11a2b3
+        build_id: 1164bae6165f15f0ecdcba31ceb73ad2ea73038d
+        build_id_candidates[1]: 1164bae6165f15f0ecdcba31ceb73ad2ea73038d
+        dart_version: "3.13.3 (stable) (Tue Sep 1 01:07:17 2026 -0700) on \"android_arm64\""
+        dart_version_capped: false
+        toolchain_lines[1]: "Android (13624864, +pgo, +bolt, +lto, +mlgo, based on r530567e) clang version 19.0.1 (https://android.googlesource.com/toolchain/llvm-project 97a699bf4812a18fb657c2779f5296a4ab2694d2)"
+        toolchain_capped: false
+  coverage: partial
+confidence: observed
+authority: shipped-artifact
+environment: null
+limitations[7]: The APK is read through an owned read-only snapshot; concurrent changes to the original cannot mix into this observation,The snapshot hash identifies a Dart SDK build only against an external mapping dataset; REA performs no lookup,"Unlabeled Dart version values are identified by their printable-string shape, not a symbol or other source identity; a matching unrelated string may be reported and a null value means no supported pattern was found",Engine build IDs come only from ELF-declared PT_NOTE/SHT_NOTE records; conflicting or incompletely examined notes preserve candidates and report partial coverage,The snapshot hash sits 20 bytes after each snapshot magic in the AOT payload; findings are observations of that layout,ELF header validity checks the supported header layout and declared table extents; identification does not resolve symbols or validate table contents,lib/arm64-v8a/libapp.so carries 1 observed snapshot header(s); complete coverage of the supported legacy split VM/isolate profile requires two independent sources. Unified and other layouts remain unverified
+relationship_coverage: null
+locations[1]{kind,path}:
+  artifact-path,apk/splits/native-arm64.apk
+evidence_links: []
+caller_input_path: apk/splits/native-arm64.apk

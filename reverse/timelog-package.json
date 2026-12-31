@@ -1,0 +1,98 @@
+summary:
+  evidence_id: ev_790a2ca7ef52905012fbca113008b2d19eec012bcf01a8c68c96f3793e1a579b
+  evidence_format: 2
+  subject:
+    identity:
+      kind: file
+      sha256: 3dadf7c2fc61755c1a33187b776171542a2b8da3203e016788b9369cf4c0fc70
+      selection: null
+      format: apk
+      architecture: null
+    name: timelog-bazaar.apk
+    local_path: /Users/rayonreal/DEV/AI/lifeLog/reverse/apk/timelog-bazaar.apk
+  provider:
+    id: rea-analysis-view
+    name: REA analysis view projection
+    version: "1"
+  analysis_profile: null
+  predicate_type: rea.analysis-view
+  operation: inspect_analysis_view
+  parameters:
+    parent_evidence_id: ev_724d0109bfda4e31e1fc4f80228667792398f796708cec2e9581a1c02af3b3c9
+    view:
+      kind: summary
+  raw_result: null
+  normalized_result:
+    kind: summary
+    view:
+      kind: summary
+    parent_evidence_id: ev_724d0109bfda4e31e1fc4f80228667792398f796708cec2e9581a1c02af3b3c9
+    parent_digest: 724d0109bfda4e31e1fc4f80228667792398f796708cec2e9581a1c02af3b3c9
+    view_digest: 310b12b890f2a69745f46707991a393adc5a76bdacda6eb96cb0d2a6a098492d
+    artifact:
+      path: /Users/rayonreal/DEV/AI/lifeLog/reverse/apk/timelog-bazaar.apk
+      sha256: 3dadf7c2fc61755c1a33187b776171542a2b8da3203e016788b9369cf4c0fc70
+    coverage:
+      status: complete-within-view
+      examined: 1
+      total: 1
+      next_offset: null
+      exhausted: true
+    limitations[5]: Static decompiler observations do not establish runtime behavior; the APK is never executed.,"Method signatures use provider display types; DEX prototypes come from frozen JADX metadata. Display names may be aliases, and overload indices are local to this engine and artifact.","Class inventories use parsed metadata before code generation, including synthetic members that may be omitted from decompiled source. Source positions remain unknown.","Incoming reference totals count JADX using nodes. Direct invoke entries within a using method report raw DEX code-unit offsets and method indexes, but coverage is limited to those nodes and directly matched invokes; it does not establish every possible dynamic or reflective call site.","Manifest summaries are parsed once by REA's bridge from the exact root AndroidManifest.xml resource, using namespace-aware XML attributes; decoded XML is retained. These summaries do not verify APK signatures, split APKs or Android runtime capture."
+    unknowns[1]: APK signatures were not verified; package declarations do not establish authenticity or runtime behavior.
+    parent_operation: inspect_android_package
+    summary:
+      engine:
+        name: jadx-headless-mcp
+        version: 0.8.0
+        artifact_sha256: 4b9a01c23845c123c217840182d2b5f2c26a7ca20dec3d08810b310fc80a2372
+        source_revision: 2b2a560e8035169f75e3c4f1695e773f9c0eebd0
+        worker_count: 1
+        heap_limit_mib: 4096
+      package_name: dev.giall.timelog
+      version_name: 3.3.0
+      version_code: "286"
+      min_sdk: "24"
+      target_sdk: "36"
+      permissions[18]: android.permission.POST_NOTIFICATIONS,android.permission.VIBRATE,android.permission.RECEIVE_BOOT_COMPLETED,android.permission.SCHEDULE_EXACT_ALARM,android.permission.WAKE_LOCK,android.permission.FOREGROUND_SERVICE,android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK,com.android.vending.BILLING,android.permission.SYSTEM_ALERT_WINDOW,android.permission.USE_FULL_SCREEN_INTENT,android.permission.ACCESS_NOTIFICATION_POLICY,android.permission.READ_EXTERNAL_STORAGE,android.permission.USE_EXACT_ALARM,android.permission.INTERNET,android.permission.ACCESS_NETWORK_STATE,android.permission.USE_BIOMETRIC,android.permission.USE_FINGERPRINT,dev.giall.timelog.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+      manifest:
+        status: complete
+        reported_total_bytes: null
+        text_code_units: 22948
+        text_included: false
+      components:
+        status: complete
+        limitations[1]: "2 component declaration(s) set android:enabled to a nonliteral boolean; the declared enabled state is unknown."
+        matching_components: 54
+        by_kind:
+          activity: 16
+          "activity-alias": 0
+          service: 12
+          receiver: 22
+          provider: 4
+        exported_declarations:
+          true: 19
+          false: 32
+          unknown: 3
+        exported_defaults:
+          true: 19
+          false: 35
+          unknown: 0
+        declaration_coverage:
+          complete: 54
+          partial: 0
+      class_count: 10048
+      resource_count: 1431
+      signature_verification: not_performed
+  confidence: derived
+  authority: shipped-artifact
+  environment: null
+  limitations[5]: Static decompiler observations do not establish runtime behavior; the APK is never executed.,"Method signatures use provider display types; DEX prototypes come from frozen JADX metadata. Display names may be aliases, and overload indices are local to this engine and artifact.","Class inventories use parsed metadata before code generation, including synthetic members that may be omitted from decompiled source. Source positions remain unknown.","Incoming reference totals count JADX using nodes. Direct invoke entries within a using method report raw DEX code-unit offsets and method indexes, but coverage is limited to those nodes and directly matched invokes; it does not establish every possible dynamic or reflective call site.","Manifest summaries are parsed once by REA's bridge from the exact root AndroidManifest.xml resource, using namespace-aware XML attributes; decoded XML is retained. These summaries do not verify APK signatures, split APKs or Android runtime capture."
+  relationship_coverage: null
+  locations[1]{kind,path}:
+    artifact-path,/Users/rayonreal/DEV/AI/lifeLog/reverse/apk/timelog-bazaar.apk
+  evidence_links[1]: ev_724d0109bfda4e31e1fc4f80228667792398f796708cec2e9581a1c02af3b3c9
+  caller_input_path: apk/timelog-bazaar.apk
+evidence_bundle:
+  path: /Users/rayonreal/DEV/AI/lifeLog/reverse/timelog-package-evidence.json
+  bytes: 96864

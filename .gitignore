@@ -1,0 +1,18 @@
+*.iml
+.gradle/
+.kotlin/
+.idea/
+local.properties
+build/
+**/build/
+captures/
+.DS_Store
+
+# Timelog reference screenshot pasted at the beginning; kept local only.
+Screenshot_2026-12-31-11-23-33-917_dev.giall.timelog.jpg
+
+# Downloaded / extracted Timelog assets are analysis inputs, not redistributed.
+reverse/apk/
+reverse/lib/
+reverse/play-screenshots/
+reverse/screenshots/
