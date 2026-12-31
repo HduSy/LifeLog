@@ -290,7 +290,7 @@ fun InsightsScreen(
                                     Text(formatDuration(value), style = MaterialTheme.typography.labelLarge, color = colorOf(activity.color))
                                     Text("${(share * 100f).toInt()}%", style = MaterialTheme.typography.bodySmall, color = lifeLogColors().textSecondary, modifier = Modifier.width(38.dp), textAlign = TextAlign.End)
                                 }
-                                ProgressTrack(ratio = share, color = colorOf(activity.color), height = 6.dp)
+                                ProgressTrack(ratio = share, color = colorOf(activity.color), height = 8.dp)
                             }
                         }
                     }

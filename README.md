@@ -101,7 +101,7 @@ LifeLog 会预置几个容易上手的示例：分类「健康 / 学习 / 工作
 - `./gradlew :app:assembleRelease`：通过，生成可安装的 `app/build/outputs/apk/release/app-release.apk`。
 - Android 15 / API 35 模拟器（Pixel 6）上使用 release 包走通：首次启动预置数据 → 正计时 / 倒计时 → 暂停 / 继续 / 结束 → 从通知栏暂停、继续、结束 → 倒计时自动结束并写入日志 → 进程重启后计时续接 → 手动补记 → 活动编辑、归档入口、图标选择（嵌套底部弹层 + 搜索） → 洞察（日 / 周 / 月） → 日历 → 深色模式 → 备份导出与导入。
 - **小米 17 Pro 真机安装成功**：`dist/LifeLog-1.0.0.apk` 通过 USB 安装（`INSTALL_FAILED_USER_RESTRICTED` 时在开发者选项打开“USB安装”后通过），在 Android 17 / HyperOS 上启动正常，并确认前台计时服务与常驻通知能正常工作；测试完成后已清除测试记录，App 留在未登录、零记录的新手状态。
-- **小米 17 Pro 真机自动化测试 17 / 17 通过**：`scripts/device_e2e.py` 用 ADB + UIAutomator 驱动已安装的 release 包，耗时 348.3 秒，覆盖首页、活动抽屉、秒表 / 倒计时 / 番茄钟入口、心情与全屏专注模式、通知状态、暂停 / 继续、结束写入、底部悬浮栏完成、放弃不写记录、手动补记、活动统计与心情、活动图标搜索、年度图表滑动与下拉切换、月份点选、洞察、日历、设置与数据清理；本次运行基于新增功能后的 release 构建。报告见 [docs/test-reports/xiaomi-device-e2e.md](docs/test-reports/xiaomi-device-e2e.md)。
+- **小米 17 Pro 真机自动化测试 17 / 17 通过**：`scripts/device_e2e.py` 用 ADB + UIAutomator 驱动已安装的 release 包，耗时 349.1 秒，覆盖首页、活动抽屉、秒表 / 倒计时 / 番茄钟入口、心情与全屏专注模式、通知状态、暂停 / 继续、结束写入、底部悬浮栏完成、放弃不写记录、手动补记、活动统计与心情、活动图标搜索、年度图表滑动与下拉切换、月份点选、洞察、日历、设置与数据清理；本次运行基于新增功能后的 release 构建。报告见 [docs/test-reports/xiaomi-device-e2e.md](docs/test-reports/xiaomi-device-e2e.md)。
 
 这些是自动化执行与手工点按的运行记录。
 
