@@ -30,7 +30,6 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.AlertDialog
@@ -70,7 +69,6 @@ import com.lifelog.app.data.GoalPeriod
 import com.lifelog.app.ui.AppUiState
 import com.lifelog.app.ui.components.ActivityGlyph
 import com.lifelog.app.ui.components.LifeSwitch
-import com.lifelog.app.ui.components.RoundIconButton
 import com.lifelog.app.ui.components.SegmentedOptions
 import com.lifelog.app.ui.components.colorOf
 import com.lifelog.app.ui.iconLabel
@@ -143,17 +141,6 @@ fun ActivityEditorSheet(
                 .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                RoundIconButton(icon = Icons.Outlined.Close, contentDescription = "关闭", onClick = onDismiss)
-                Spacer(Modifier.weight(1f))
-                RoundIconButton(
-                    icon = Icons.Outlined.Check,
-                    contentDescription = "保存活动",
-                    onClick = save,
-                    background = if (valid) MaterialTheme.colorScheme.primary else lifeLogColors().softFill,
-                    tint = if (valid) MaterialTheme.colorScheme.onPrimary else lifeLogColors().textSecondary,
-                )
-            }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(if (existing == null) "新建活动" else "编辑活动", style = MaterialTheme.typography.headlineMedium, color = lifeLogColors().textPrimary)
                 Text("给它一个名字、一个颜色，还有你愿意投入的时间。", style = MaterialTheme.typography.bodySmall, color = lifeLogColors().textSecondary)

@@ -26,8 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
@@ -62,7 +60,6 @@ import com.lifelog.app.data.LogEntry
 import com.lifelog.app.data.Mood
 import com.lifelog.app.ui.AppUiState
 import com.lifelog.app.ui.components.ActivityGlyph
-import com.lifelog.app.ui.components.RoundIconButton
 import com.lifelog.app.ui.components.colorOf
 import com.lifelog.app.ui.theme.lifeLogColors
 import com.lifelog.app.ui.theme.SyncDialogSystemBars
@@ -88,9 +85,8 @@ fun LogEditorSheet(
     val now = System.currentTimeMillis()
     val defaultStart = presetStartMs ?: (now - 30 * 60_000L)
     val defaultEnd = if (presetStartMs != null) defaultStart + 60 * 60_000L else now
-    var activityId by rememberSaveable(existing?.id) {
-        mutableStateOf(existing?.activityId ?: presetActivityId ?: ui.data.activities.firstOrNull { !it.archived }?.id)
-    }
+    val initialActivityId = existing?.activityId ?: presetActivityId ?: ui.data.activities.firstOrNull { !it.archived }?.id
+    var activityId by rememberSaveable(existing?.id) { mutableStateOf(initialActivityId) }
     var startMs by rememberSaveable(existing?.id) { mutableLongStateOf(existing?.startMs ?: defaultStart) }
     var endMs by rememberSaveable(existing?.id) { mutableLongStateOf(existing?.endMs ?: defaultEnd) }
     var note by rememberSaveable(existing?.id) { mutableStateOf(existing?.note ?: "") }
@@ -99,7 +95,10 @@ fun LogEditorSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
     val zone = ZoneId.systemDefault()
-    val activities = ui.data.activities.filter { !it.archived || it.id == existing?.activityId || it.id == activityId }
+    val activities = prioritizedActivitiesForEditing(
+        activities = ui.data.activities.filter { !it.archived || it.id == existing?.activityId || it.id == activityId },
+        initialActivityId = initialActivityId,
+    )
     val selectedActivity = activities.firstOrNull { it.id == activityId }
     val valid = activityId != null && endMs > startMs && selectedActivity != null
     val duration = (endMs - startMs).coerceAtLeast(0L)
@@ -148,30 +147,6 @@ fun LogEditorSheet(
                 .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                RoundIconButton(icon = Icons.Outlined.Close, contentDescription = "关闭", onClick = onDismiss)
-                Spacer(Modifier.weight(1f))
-                RoundIconButton(
-                    icon = Icons.Outlined.Check,
-                    contentDescription = "保存记录",
-                    onClick = {
-                        if (valid) {
-                            onSave(
-                                LogEntry(
-                                    id = existing?.id ?: 0L,
-                                    activityId = activityId!!,
-                                    startMs = startMs,
-                                    endMs = endMs,
-                                    durationMs = duration,
-                                    note = note.trim(),
-                                )
-                            )
-                        }
-                    },
-                    background = if (valid) MaterialTheme.colorScheme.primary else lifeLogColors().softFill,
-                    tint = if (valid) MaterialTheme.colorScheme.onPrimary else lifeLogColors().textSecondary,
-                )
-            }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(if (existing == null) "补记时间" else "编辑记录", style = MaterialTheme.typography.headlineMedium, color = lifeLogColors().textPrimary)
                 Text("离开屏幕的时间，也值得被认真记下来。", style = MaterialTheme.typography.bodySmall, color = lifeLogColors().textSecondary)
@@ -337,6 +312,12 @@ fun LogEditorSheet(
         )
     }
 }
+
+/** Keep the edited record's activity at the start of the chooser row. */
+internal fun prioritizedActivitiesForEditing(
+    activities: List<Activity>,
+    initialActivityId: Long?,
+): List<Activity> = activities.sortedBy { if (it.id == initialActivityId) 0 else 1 }
 
 @Composable
 private fun ActivityChoice(activity: Activity, selected: Boolean, onClick: () -> Unit) {

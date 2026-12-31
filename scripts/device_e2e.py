@@ -435,7 +435,8 @@ def build_flow(device: Device, runner: Runner) -> Callable[[], None]:
         device.wait_text("补记时间", 8)
         device.tap_text("运动")
         device.tap_text("+45分钟")
-        device.tap_desc("保存记录")
+        device.scroll_until_text("保存记录", 6)
+        device.tap_text("保存记录")
         device.scroll_to_top()
         device.wait_text("2 条记录", 10)
 
@@ -449,7 +450,7 @@ def build_flow(device: Device, runner: Runner) -> Callable[[], None]:
         device.tap_text("日志")
         device.wait_text("全部记录", 8)
         device.wait_text("开心", 8, contains=True)
-        device.tap_desc("返回")
+        device.press_back()
         device.wait_text("今日已记录", 8)
 
     def discard_short_timer() -> None:
@@ -511,7 +512,7 @@ def build_flow(device: Device, runner: Runner) -> Callable[[], None]:
         device.wait_desc("咖啡", 8)
         device.tap_desc("咖啡")
         device.wait_text("点击更换图标", 8)
-        device.tap_desc("关闭")
+        device.press_back()
         device.wait_text("把在意的事，变成看得见的时间", 8)
 
     def inspect_insights() -> None:
@@ -560,7 +561,7 @@ def build_flow(device: Device, runner: Runner) -> Callable[[], None]:
         device.wait_text("把 LifeLog 调整成更适合你的样子。", 8)
         device.wait_text("主题", 6)
         device.wait_text("导出备份", 6)
-        device.tap_desc("关闭")
+        device.press_back()
         device.wait_text("每一天，都有迹可循", 8)
 
     def reorder_home_activities() -> None:
@@ -585,7 +586,7 @@ def build_flow(device: Device, runner: Runner) -> Callable[[], None]:
         if reading_after.center[1] <= sports_after.center[1]:
             raise TestFailure("drag did not move reading below sports")
 
-        device.tap_desc("返回")
+        device.press_back()
         device.wait_text("今日已记录", 8)
         nodes = device.dump_nodes()
         heading = next((n for n in nodes if n.text == "开始一项活动"), None)

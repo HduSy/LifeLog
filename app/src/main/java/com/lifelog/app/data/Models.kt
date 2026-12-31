@@ -14,12 +14,24 @@ enum class ThemeModeOption(val label: String) {
     }
 }
 
+/** How the bottom navigation bar sits on screen. */
+enum class NavStyleOption(val label: String) {
+    FLOATING("悬浮"),
+    FIXED("固定在底部");
+
+    companion object {
+        fun fromName(value: String?): NavStyleOption =
+            entries.firstOrNull { it.name == value } ?: FLOATING
+    }
+}
+
 data class AppSettings(
     val themeMode: ThemeModeOption = ThemeModeOption.SYSTEM,
     val use24Hour: Boolean = true,
     val weekStartsMonday: Boolean = true,
     val haptics: Boolean = true,
     val keepScreenOn: Boolean = false,
+    val navStyle: NavStyleOption = NavStyleOption.FLOATING,
 )
 
 enum class GoalPeriod(val label: String, val shortLabel: String) {

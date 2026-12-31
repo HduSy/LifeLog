@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.Icon
@@ -51,6 +52,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lifelog.app.data.ThemeModeOption
+import com.lifelog.app.data.NavStyleOption
 import com.lifelog.app.ui.screens.ActivitiesScreen
 import com.lifelog.app.ui.screens.ActivityManagerScreen
 import com.lifelog.app.ui.screens.ActivityActionsSheet
@@ -148,7 +150,14 @@ fun LifeLogRoot(vm: AppViewModel = viewModel()) {
                     containerColor = MaterialTheme.colorScheme.background,
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     bottomBar = {
-                        if (activityDetailId == null && !activityManagerOpen) LifeBottomBar(selected = currentTab, onSelect = vm::selectTab)
+                        if (activityDetailId == null && !activityManagerOpen) {
+                            LifeBottomBar(
+                                selected = currentTab,
+                                navStyle = ui.settings.navStyle,
+                                onSelect = vm::selectTab,
+                                onOpenSettings = vm::openSettings,
+                            )
+                        }
                     },
                 ) { innerPadding ->
                     Box(
@@ -209,7 +218,6 @@ fun LifeLogRoot(vm: AppViewModel = viewModel()) {
                                         onFinish = vm::finishTimer,
                                         onAddLog = { vm.openLogEditor() },
                                         onEditLog = { id -> vm.openLogEditor(logId = id) },
-                                        onOpenSettings = vm::openSettings,
                                         onOpenActivities = vm::openActivityManager,
                                     )
                                     AppTab.ACTIVITIES -> ActivitiesScreen(
@@ -217,11 +225,9 @@ fun LifeLogRoot(vm: AppViewModel = viewModel()) {
                                         onNewActivity = { vm.openActivityEditor() },
                                         onOpenActivityActions = vm::openActivityActions,
                                         onOpenActiveTimer = { vm.openTimer() },
-                                        onOpenSettings = vm::openSettings,
                                     )
                                     AppTab.INSIGHTS -> InsightsScreen(
                                         ui = ui,
-                                        onOpenSettings = vm::openSettings,
                                         onOpenActivityActions = vm::openActivityActions,
                                         onOpenActivityDetail = vm::openActivityDetail,
                                     )
@@ -230,7 +236,6 @@ fun LifeLogRoot(vm: AppViewModel = viewModel()) {
                                         onAddLogAt = { startMs -> vm.openLogEditor(presetStartMs = startMs) },
                                         onEditLog = { id -> vm.openLogEditor(logId = id) },
                                         onOpenActiveTimer = { vm.openTimer() },
-                                        onOpenSettings = vm::openSettings,
                                     )
                                 }
                             }
@@ -301,39 +306,91 @@ private fun SplashScreen() {
 }
 
 @Composable
-private fun LifeBottomBar(selected: AppTab, onSelect: (AppTab) -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 8.dp),
-    ) {
-        Surface(
+private fun LifeBottomBar(
+    selected: AppTab,
+    navStyle: NavStyleOption,
+    onSelect: (AppTab) -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    when (navStyle) {
+        NavStyleOption.FLOATING -> Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 8.dp),
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(30.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, lifeLogColors().cardBorder),
+                shadowElevation = 10.dp,
+                tonalElevation = 1.dp,
+            ) {
+                BottomBarItems(
+                    selected = selected,
+                    onSelect = onSelect,
+                    onOpenSettings = onOpenSettings,
+                    modifier = Modifier.padding(6.dp),
+                )
+            }
+        }
+        NavStyleOption.FIXED -> Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(30.dp),
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, lifeLogColors().cardBorder),
-            shadowElevation = 10.dp,
+            shadowElevation = 0.dp,
             tonalElevation = 1.dp,
         ) {
-            Row(modifier = Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppTab.entries.forEach { tab ->
-                    val isSelected = tab == selected
-                    val background = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                    val content = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else lifeLogColors().textSecondary
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .clip(RoundedCornerShape(23.dp))
-                            .background(background)
-                            .clickable(role = Role.Tab) { onSelect(tab) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(tabIcon(tab), contentDescription = tab.label, tint = content, modifier = Modifier.size(23.dp))
-                    }
-                }
+            BottomBarItems(
+                selected = selected,
+                onSelect = onSelect,
+                onOpenSettings = onOpenSettings,
+                modifier = Modifier.navigationBarsPadding().padding(horizontal = 18.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BottomBarItems(
+    selected: AppTab,
+    onSelect: (AppTab) -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        AppTab.entries.forEach { tab ->
+            val isSelected = tab == selected
+            val background = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+            val content = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else lifeLogColors().textSecondary
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(23.dp))
+                    .background(background)
+                    .clickable(role = Role.Tab) { onSelect(tab) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(tabIcon(tab), contentDescription = tab.label, tint = content, modifier = Modifier.size(23.dp))
             }
+        }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .clip(RoundedCornerShape(23.dp))
+                .clickable(role = Role.Button) { onOpenSettings() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Outlined.Settings,
+                contentDescription = "设置",
+                tint = lifeLogColors().textSecondary,
+                modifier = Modifier.size(23.dp),
+            )
         }
     }
 }

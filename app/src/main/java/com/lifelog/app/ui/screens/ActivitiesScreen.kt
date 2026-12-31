@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,7 +55,6 @@ fun ActivitiesScreen(
     onNewActivity: () -> Unit,
     onOpenActivityActions: (Long) -> Unit,
     onOpenActiveTimer: () -> Unit,
-    onOpenSettings: () -> Unit,
 ) {
     val data = ui.data
     var showArchived by rememberSaveable { mutableStateOf(false) }
@@ -78,7 +76,6 @@ fun ActivitiesScreen(
                     title = "活动",
                     subtitle = "把在意的事，变成看得见的时间",
                     actions = {
-                        RoundIconButton(icon = Icons.Outlined.Settings, contentDescription = "设置", onClick = onOpenSettings, size = 38.dp)
                         Surface(
                             onClick = onNewActivity,
                             shape = CircleShape,

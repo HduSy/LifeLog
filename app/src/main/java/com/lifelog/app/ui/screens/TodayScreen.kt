@@ -26,7 +26,6 @@ import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.HourglassBottom
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Icon
@@ -83,7 +82,6 @@ fun TodayScreen(
     onFinish: () -> Unit,
     onAddLog: () -> Unit,
     onEditLog: (Long) -> Unit,
-    onOpenSettings: () -> Unit,
     onOpenActivities: () -> Unit,
 ) {
     val data = ui.data
@@ -132,12 +130,6 @@ fun TodayScreen(
                         color = lifeLogColors().textSecondary,
                     )
                 }
-                RoundIconButton(
-                    icon = Icons.Outlined.Settings,
-                    contentDescription = "设置",
-                    onClick = onOpenSettings,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
             }
         }
 

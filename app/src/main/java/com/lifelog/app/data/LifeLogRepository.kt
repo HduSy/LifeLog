@@ -497,6 +497,7 @@ class LifeLogRepository(context: Context) {
             weekStartsMonday = prefs.getBoolean(KEY_WEEK_START, true),
             haptics = prefs.getBoolean(KEY_HAPTICS, true),
             keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, false),
+            navStyle = NavStyleOption.fromName(prefs.getString(KEY_NAV_STYLE, null)),
         )
     }
 
@@ -508,6 +509,7 @@ class LifeLogRepository(context: Context) {
             .putBoolean(KEY_WEEK_START, updated.weekStartsMonday)
             .putBoolean(KEY_HAPTICS, updated.haptics)
             .putBoolean(KEY_KEEP_SCREEN_ON, updated.keepScreenOn)
+            .putString(KEY_NAV_STYLE, updated.navStyle.name)
             .apply()
         _settings.value = updated
     }
@@ -526,6 +528,7 @@ class LifeLogRepository(context: Context) {
             put("weekStartsMonday", settings.value.weekStartsMonday)
             put("haptics", settings.value.haptics)
             put("keepScreenOn", settings.value.keepScreenOn)
+            put("navStyle", settings.value.navStyle.name)
         })
         root.put("categories", JSONArray().apply {
             snapshot.categories.forEach { category ->
@@ -621,6 +624,7 @@ class LifeLogRepository(context: Context) {
                 weekStartsMonday = s?.optBoolean("weekStartsMonday", true) ?: true,
                 haptics = s?.optBoolean("haptics", true) ?: true,
                 keepScreenOn = s?.optBoolean("keepScreenOn", false) ?: false,
+                navStyle = NavStyleOption.fromName(s?.optString("navStyle")),
             )
             ParsedBackup(categories, activities, logs, settings)
         }.getOrNull() ?: return@withContext false
@@ -663,6 +667,7 @@ class LifeLogRepository(context: Context) {
                     .putBoolean(KEY_WEEK_START, parsed.settings.weekStartsMonday)
                     .putBoolean(KEY_HAPTICS, parsed.settings.haptics)
                     .putBoolean(KEY_KEEP_SCREEN_ON, parsed.settings.keepScreenOn)
+                    .putString(KEY_NAV_STYLE, parsed.settings.navStyle.name)
                     .apply()
                 _settings.value = parsed.settings
                 reloadLocked()
@@ -686,5 +691,6 @@ class LifeLogRepository(context: Context) {
         private const val KEY_WEEK_START = "week_start"
         private const val KEY_HAPTICS = "haptics"
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+        private const val KEY_NAV_STYLE = "nav_style"
     }
 }

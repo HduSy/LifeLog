@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Timer
@@ -49,9 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lifelog.app.BuildConfig
 import com.lifelog.app.data.AppSettings
+import com.lifelog.app.data.NavStyleOption
 import com.lifelog.app.data.ThemeModeOption
 import com.lifelog.app.ui.components.LifeSwitch
-import com.lifelog.app.ui.components.RoundIconButton
 import com.lifelog.app.ui.components.SegmentedOptions
 import com.lifelog.app.ui.theme.lifeLogColors
 import com.lifelog.app.ui.theme.SyncDialogSystemBars
@@ -113,10 +112,6 @@ fun SettingsSheet(
                 .padding(start = 20.dp, end = 20.dp, bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                RoundIconButton(icon = Icons.Outlined.Close, contentDescription = "关闭", onClick = onDismiss)
-                Spacer(Modifier.weight(1f))
-            }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("设置", style = MaterialTheme.typography.headlineMedium, color = lifeLogColors().textPrimary)
                 Text("把 LifeLog 调整成更适合你的样子。", style = MaterialTheme.typography.bodySmall, color = lifeLogColors().textSecondary)
@@ -129,6 +124,18 @@ fun SettingsSheet(
                     selectedIndex = ThemeModeOption.entries.indexOf(settings.themeMode),
                     onSelect = { index -> onUpdateSettings { it.copy(themeMode = ThemeModeOption.entries[index]) } },
                     modifier = Modifier.fillMaxWidth(),
+                )
+                Text("导航样式", style = MaterialTheme.typography.titleSmall, color = lifeLogColors().textPrimary)
+                SegmentedOptions(
+                    options = NavStyleOption.entries.map { it.label },
+                    selectedIndex = NavStyleOption.entries.indexOf(settings.navStyle),
+                    onSelect = { index -> onUpdateSettings { it.copy(navStyle = NavStyleOption.entries[index]) } },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "悬浮：底部圆角导航条；固定在底部：通栏贴底导航。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = lifeLogColors().textSecondary,
                 )
                 ToggleRow(
                     title = "24 小时制",

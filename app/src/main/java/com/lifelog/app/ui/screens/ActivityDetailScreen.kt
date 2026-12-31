@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -141,26 +140,7 @@ fun ActivityDetailScreen(
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RoundIconButton(
-                    icon = Icons.Outlined.ArrowBack,
-                    contentDescription = "返回",
-                    onClick = onBack,
-                )
-                Spacer(Modifier.weight(1f))
-                RoundIconButton(
-                    icon = Icons.Outlined.Edit,
-                    contentDescription = "编辑活动",
-                    onClick = onEditActivity,
-                    size = 38.dp,
-                    iconSize = 18.dp,
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -185,6 +165,13 @@ fun ActivityDetailScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                RoundIconButton(
+                    icon = Icons.Outlined.Edit,
+                    contentDescription = "编辑活动",
+                    onClick = onEditActivity,
+                    size = 38.dp,
+                    iconSize = 18.dp,
+                )
                 RoundIconButton(
                     icon = Icons.Outlined.PlayArrow,
                     contentDescription = "开始计时",

@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -94,7 +93,6 @@ private data class BarDatum(val label: String, val valueMs: Long, val highlight:
 @Composable
 fun InsightsScreen(
     ui: AppUiState,
-    onOpenSettings: () -> Unit,
     onOpenActivityActions: (Long) -> Unit,
     onOpenActivityDetail: (Long) -> Unit,
 ) {
@@ -159,9 +157,6 @@ fun InsightsScreen(
             TopBar(
                 title = "洞察",
                 subtitle = "看见时间真正流向了哪里",
-                actions = {
-                    RoundIconButton(icon = Icons.Outlined.Settings, contentDescription = "设置", onClick = onOpenSettings, size = 38.dp)
-                },
             )
         }
         item {

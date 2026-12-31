@@ -108,7 +108,6 @@ fun ActivityManagerScreen(
         TopBar(
             title = "活动管理",
             subtitle = "拖拽右侧手柄排序",
-            onBack = onBack,
             actions = {
                 Surface(
                     onClick = onOpenAllActivities,

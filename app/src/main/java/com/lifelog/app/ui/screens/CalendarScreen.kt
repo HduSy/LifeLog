@@ -31,7 +31,6 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.EventNote
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -88,7 +87,6 @@ fun CalendarScreen(
     onAddLogAt: (Long) -> Unit,
     onEditLog: (Long) -> Unit,
     onOpenActiveTimer: () -> Unit,
-    onOpenSettings: () -> Unit,
 ) {
     val zone = ZoneId.systemDefault()
     val today = today()
@@ -146,7 +144,6 @@ fun CalendarScreen(
             TopBar(
                 title = "日历",
                 subtitle = "每一天，都有迹可循",
-                actions = { RoundIconButton(icon = Icons.Outlined.Settings, contentDescription = "设置", onClick = onOpenSettings, size = 38.dp) },
             )
         }
 

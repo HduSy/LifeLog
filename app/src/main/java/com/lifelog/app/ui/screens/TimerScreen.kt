@@ -27,13 +27,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -44,7 +49,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Mood
@@ -81,6 +85,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -100,7 +105,6 @@ import com.lifelog.app.data.Mood
 import com.lifelog.app.data.TimerMode
 import com.lifelog.app.ui.AppUiState
 import com.lifelog.app.ui.components.ActivityGlyph
-import com.lifelog.app.ui.components.RoundIconButton
 import com.lifelog.app.ui.components.SegmentedOptions
 import com.lifelog.app.ui.theme.Ink
 import com.lifelog.app.ui.theme.LifeLogMotion
@@ -118,8 +122,11 @@ private val TimerLightTop = Color(0xFFFCF8F1)
 private val TimerLightBottom = Color(0xFFF0E6D6)
 private val TimerCream = Color(0xFFF4EFE5)
 private val AbandonRed = Color(0xFFD9534F)
+private val FocusSideButton = Color(0xFF1C1C1E)
+private val FocusCenterButton = Color(0xFF2C2C2E)
+private val FocusSideTint = Color(0xFFC7C7CC)
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TimerScreen(
     ui: AppUiState,
@@ -144,6 +151,10 @@ fun TimerScreen(
     var showDiscardConfirm by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val darkTheme = isLifeLogDarkTheme()
+    // Keep the bottom bar at the same height even while focus mode hides the navigation bar.
+    val navigationBarBottom = with(LocalDensity.current) {
+        WindowInsets.navigationBarsIgnoringVisibility.getBottom(this).toDp()
+    }
 
     KeepScreenOn(enabled = (ui.settings.keepScreenOn && timer != null) || focusMode)
     BackHandler(enabled = focusMode) { focusMode = false }
@@ -236,10 +247,26 @@ fun TimerScreen(
                 ringRatio = animatedRingRatio,
                 accent = accent,
                 paused = timer.paused,
-                onDiscard = { showDiscardConfirm = true },
+            )
+            // Reuse the normal bottom bar geometry; only its colors change in focus mode.
+            TimerBottomBar(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = navigationBarBottom)
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                timer = timer,
+                paused = timer.paused,
+                accent = accent,
+                onAccent = onAccent,
+                foreground = foreground,
+                darkTheme = darkTheme,
+                outlineColor = outlineColor,
+                onStart = {},
                 onPause = onPause,
                 onResume = onResume,
                 onFinish = onFinish,
+                onDiscard = { showDiscardConfirm = true },
+                focusStyle = true,
             )
             return@Box
         }
@@ -251,111 +278,121 @@ fun TimerScreen(
                 secondary = secondary,
                 accent = accent,
                 focusMode = focusMode,
-                roundButtonBackground = roundButtonBackground,
-                onBack = if (focusMode) ({ focusMode = false }) else onBack,
             )
 
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = 24.dp)
-                    .padding(bottom = 150.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .fillMaxWidth()
+                    .weight(1f),
             ) {
-                Spacer(Modifier.height(8.dp))
-                Box(contentAlignment = Alignment.Center) {
-                    TimerRing(
-                        ratio = animatedRingRatio,
-                        accent = accent,
-                        track = ringTrack,
-                        size = 286.dp,
-                        stroke = 10.dp,
-                        dim = timer?.paused == true,
-                    )
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = modeLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = accent.copy(alpha = 0.95f),
-                            letterSpacing = 1.2.sp,
+                val viewportHeight = maxHeight
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(scrollState)
+                        .heightIn(min = viewportHeight)
+                        .padding(horizontal = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Spacer(Modifier.height(8.dp))
+                    Box(contentAlignment = Alignment.Center) {
+                        TimerRing(
+                            ratio = animatedRingRatio,
+                            accent = accent,
+                            track = ringTrack,
+                            size = 286.dp,
+                            stroke = 10.dp,
+                            dim = timer?.paused == true,
                         )
-                        Text(
-                            text = primaryText,
-                            style = MaterialTheme.typography.displayLarge.copy(fontSize = 56.sp, lineHeight = 60.sp),
-                            color = foreground,
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = statusLine,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = secondary,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = modeLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = accent.copy(alpha = 0.95f),
+                                letterSpacing = 1.2.sp,
+                            )
+                            Text(
+                                text = primaryText,
+                                style = MaterialTheme.typography.displayLarge.copy(fontSize = 56.sp, lineHeight = 60.sp),
+                                color = foreground,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = statusLine,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = secondary,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                            )
+                        }
                     }
-                }
-                Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(18.dp))
 
-                if (!focusMode) {
-                    AnimatedVisibility(
-                        visible = timer == null,
-                        enter = fadeIn(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)) +
-                            expandVertically(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)),
-                        exit = fadeOut(tween(LifeLogMotion.FAST_MS, easing = LifeLogMotion.Easing)) +
-                            shrinkVertically(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)),
-                    ) {
-                        Column {
-                            ModeSetup(
-                                mode = mode,
-                                onModeChange = { mode = it },
-                                countdownMinutes = countdownMinutes,
-                                onCountdownMinutesChange = { countdownMinutes = it },
+                    if (!focusMode) {
+                        AnimatedVisibility(
+                            visible = timer == null,
+                            enter = fadeIn(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)) +
+                                expandVertically(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)),
+                            exit = fadeOut(tween(LifeLogMotion.FAST_MS, easing = LifeLogMotion.Easing)) +
+                                shrinkVertically(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)),
+                        ) {
+                            Column {
+                                ModeSetup(
+                                    mode = mode,
+                                    onModeChange = { mode = it },
+                                    countdownMinutes = countdownMinutes,
+                                    onCountdownMinutesChange = { countdownMinutes = it },
+                                    accent = accent,
+                                    foreground = foreground,
+                                    secondary = secondary,
+                                    roundButtonBackground = roundButtonBackground,
+                                    activeTimer = false,
+                                )
+                                Spacer(Modifier.height(16.dp))
+                            }
+                        }
+
+                        if (activity.hasGoal) {
+                            TimerGoalCard(
+                                ui = ui,
+                                activity = activity,
+                                active = timer,
                                 accent = accent,
                                 foreground = foreground,
                                 secondary = secondary,
-                                roundButtonBackground = roundButtonBackground,
-                                activeTimer = false,
+                                outlineColor = outlineColor,
                             )
-                            Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(14.dp))
+                        }
+
+                        AnimatedVisibility(
+                            visible = timer != null,
+                            enter = fadeIn(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)) +
+                                expandVertically(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)),
+                            exit = fadeOut(tween(LifeLogMotion.FAST_MS, easing = LifeLogMotion.Easing)) +
+                                shrinkVertically(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)),
+                        ) {
+                            QuickActionsRow(
+                                mood = Mood.fromKey(displayedMood),
+                                onMoodClick = { showMoodSheet = true },
+                                onFocusClick = { focusMode = true },
+                                controlSurface = controlSurface,
+                                foreground = foreground,
+                                accent = accent,
+                            )
                         }
                     }
-
-                    if (activity.hasGoal) {
-                        TimerGoalCard(
-                            ui = ui,
-                            activity = activity,
-                            active = timer,
-                            accent = accent,
-                            foreground = foreground,
-                            secondary = secondary,
-                            outlineColor = outlineColor,
-                        )
-                        Spacer(Modifier.height(14.dp))
-                    }
-
-                    AnimatedVisibility(
-                        visible = timer != null,
-                        enter = fadeIn(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)) +
-                            expandVertically(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)),
-                        exit = fadeOut(tween(LifeLogMotion.FAST_MS, easing = LifeLogMotion.Easing)) +
-                            shrinkVertically(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)),
-                    ) {
-                        QuickActionsRow(
-                            mood = Mood.fromKey(displayedMood),
-                            onMoodClick = { showMoodSheet = true },
-                            onFocusClick = { focusMode = true },
-                            controlSurface = controlSurface,
-                            foreground = foreground,
-                            accent = accent,
-                        )
-                    }
+                    Spacer(Modifier.height(150.dp))
                 }
             }
         }
 
         TimerBottomBar(
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = navigationBarBottom)
+                .padding(horizontal = 24.dp, vertical = 12.dp),
             timer = timer,
             paused = timer?.paused == true,
             accent = accent,
@@ -450,16 +487,9 @@ private fun FocusTimerContent(
     ringRatio: Float,
     accent: Color,
     paused: Boolean,
-    onDiscard: () -> Unit,
-    onPause: () -> Unit,
-    onResume: () -> Unit,
-    onFinish: () -> Unit,
 ) {
     val ringAccent = lerp(accent, Color.Black, 0.18f)
     val ringTrack = ringAccent.copy(alpha = 0.32f)
-    val sideButton = Color(0xFF1C1C1E)
-    val centerButton = Color(0xFF2C2C2E)
-    val sideTint = Color(0xFFC7C7CC)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -506,36 +536,8 @@ private fun FocusTimerContent(
                 }
             }
             Spacer(Modifier.weight(1f))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(32.dp),
-            ) {
-                TimerActionButton(
-                    icon = Icons.Outlined.DeleteOutline,
-                    contentDescription = "放弃",
-                    onClick = onDiscard,
-                    size = 50.dp,
-                    background = sideButton,
-                    tint = sideTint,
-                )
-                TimerActionButton(
-                    icon = if (paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
-                    contentDescription = if (paused) "继续" else "暂停",
-                    onClick = if (paused) onResume else onPause,
-                    size = 66.dp,
-                    background = centerButton,
-                    tint = Color.White,
-                )
-                TimerActionButton(
-                    icon = Icons.Outlined.Check,
-                    contentDescription = "完成",
-                    onClick = onFinish,
-                    size = 50.dp,
-                    background = sideButton,
-                    tint = sideTint,
-                )
-            }
-            Spacer(Modifier.height(48.dp))
+            // Reserve the space the shared bottom bar occupies so the ring stays above it.
+            Spacer(Modifier.height(114.dp))
         }
     }
 }
@@ -567,21 +569,12 @@ private fun TimerHeader(
     secondary: Color,
     accent: Color,
     focusMode: Boolean,
-    roundButtonBackground: Color,
-    onBack: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TimerRoundButton(
-            icon = Icons.Outlined.ArrowBack,
-            contentDescription = if (focusMode) "退出专注" else "返回",
-            onClick = onBack,
-            background = roundButtonBackground,
-            tint = foreground,
-        )
         if (focusMode) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Outlined.Spa, null, tint = accent, modifier = Modifier.size(21.dp))
@@ -826,6 +819,7 @@ private fun TimerBottomBar(
     onResume: () -> Unit,
     onFinish: () -> Unit,
     onDiscard: () -> Unit,
+    focusStyle: Boolean = false,
 ) {
     AnimatedContent(
         targetState = timer != null,
@@ -860,6 +854,7 @@ private fun TimerBottomBar(
             onResume = onResume,
             onFinish = onFinish,
             onDiscard = onDiscard,
+            focusStyle = focusStyle,
         )
     }
 }
@@ -879,6 +874,7 @@ private fun TimerBottomBarContent(
     onResume: () -> Unit,
     onFinish: () -> Unit,
     onDiscard: () -> Unit,
+    focusStyle: Boolean = false,
 ) {
     if (timer == null) {
         Surface(
@@ -904,9 +900,9 @@ private fun TimerBottomBarContent(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(34.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, outlineColor.copy(alpha = 0.6f)),
-        shadowElevation = 12.dp,
+        color = if (focusStyle) Color.Transparent else MaterialTheme.colorScheme.surface,
+        border = if (focusStyle) null else androidx.compose.foundation.BorderStroke(1.dp, outlineColor.copy(alpha = 0.6f)),
+        shadowElevation = if (focusStyle) 0.dp else 12.dp,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
@@ -918,24 +914,40 @@ private fun TimerBottomBarContent(
                 contentDescription = "放弃",
                 onClick = onDiscard,
                 size = 50.dp,
-                background = if (darkTheme) Color(0xFF3E2522) else Color(0xFFF7DBD4),
-                tint = if (darkTheme) Color(0xFFF0A69A) else Color(0xFFC15745),
+                background = when {
+                    focusStyle -> FocusSideButton
+                    darkTheme -> Color(0xFF3E2522)
+                    else -> Color(0xFFF7DBD4)
+                },
+                tint = when {
+                    focusStyle -> FocusSideTint
+                    darkTheme -> Color(0xFFF0A69A)
+                    else -> Color(0xFFC15745)
+                },
             )
             TimerActionButton(
                 icon = if (paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
                 contentDescription = if (paused) "继续" else "暂停",
                 onClick = if (paused) onResume else onPause,
                 size = 64.dp,
-                background = accent,
-                tint = onAccent,
+                background = if (focusStyle) FocusCenterButton else accent,
+                tint = if (focusStyle) Color.White else onAccent,
             )
             TimerActionButton(
                 icon = Icons.Outlined.Check,
                 contentDescription = "完成",
                 onClick = onFinish,
                 size = 50.dp,
-                background = if (darkTheme) Color(0xFF203C2E) else Color(0xFFDCECE2),
-                tint = if (darkTheme) Color(0xFFB9DFC8) else Color(0xFF1F4D3A),
+                background = when {
+                    focusStyle -> FocusSideButton
+                    darkTheme -> Color(0xFF203C2E)
+                    else -> Color(0xFFDCECE2)
+                },
+                tint = when {
+                    focusStyle -> FocusSideTint
+                    darkTheme -> Color(0xFFB9DFC8)
+                    else -> Color(0xFF1F4D3A)
+                },
             )
         }
     }
