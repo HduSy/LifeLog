@@ -114,10 +114,21 @@ class StatsTest {
         assertEquals(20 * 60_000L, progress.progressMs)
         assertEquals(10 * 60_000L, progress.remainingMs)
         assertFalse(progress.achieved)
+        assertFalse(progress.overTarget)
+        assertEquals(20f / 30f, progress.percentRatio, 0.0001f)
 
         val reached = progressForActivity(activity, listOf(log(1, 1, ms(2026, 12, 31, 9, 0), 45)), now, true, zone = zone)!!
         assertTrue(reached.achieved)
+        assertTrue(reached.overTarget)
         assertEquals(1f, reached.ratio)
+        assertEquals(1f, reached.displayRatio)
+        assertEquals(0.5f, reached.percentRatio)
+        assertEquals("超额 15分钟", reached.targetOverStatus)
+
+        val exact = progressForActivity(activity, listOf(log(1, 1, ms(2026, 12, 31, 9, 0), 30)), now, true, zone = zone)!!
+        assertTrue(exact.achieved)
+        assertFalse(exact.overTarget)
+        assertEquals(1f, exact.percentRatio)
     }
 
     @Test
@@ -144,21 +155,37 @@ class StatsTest {
         val empty = progressForActivity(activity, emptyList(), now, true, zone = zone)!!
         assertEquals(1f, empty.balanceRatio)
         assertEquals(1f, empty.displayRatio)
+        assertEquals(1f, empty.percentRatio)
         assertEquals("余额 1小时", empty.limitStatus)
 
         val half = progressForActivity(activity, listOf(log(1, 1, ms(2026, 12, 31, 9, 0), 30)), now, true, zone = zone)!!
         assertEquals(0.5f, half.balanceRatio)
         assertEquals(0.5f, half.displayRatio)
+        assertEquals(0.5f, half.percentRatio)
         assertEquals("余额 30分钟", half.limitStatus)
 
         val exact = progressForActivity(activity, listOf(log(1, 1, ms(2026, 12, 31, 9, 0), 60)), now, true, zone = zone)!!
         assertEquals(0f, exact.displayRatio)
+        assertEquals(0f, exact.percentRatio)
         assertEquals("余额 0分钟", exact.limitStatus)
 
         val over = progressForActivity(activity, listOf(log(1, 1, ms(2026, 12, 31, 9, 0), 90)), now, true, zone = zone)!!
         assertTrue(over.overLimit)
-        assertEquals(0f, over.displayRatio)
+        assertEquals(1f, over.displayRatio)
+        assertEquals(0.5f, over.percentRatio)
         assertEquals("已超出 30分钟", over.limitStatus)
+
+        fun percentAtUsedMinutes(used: Int): Float = progressForActivity(
+            activity,
+            listOf(log(1, 1, ms(2026, 12, 31, 9, 0), used)),
+            now,
+            true,
+            zone = zone,
+        )!!.percentRatio
+
+        assertEquals(0.3f, percentAtUsedMinutes(78))
+        assertEquals(1f, percentAtUsedMinutes(120))
+        assertEquals(2f, percentAtUsedMinutes(180))
     }
 
     @Test

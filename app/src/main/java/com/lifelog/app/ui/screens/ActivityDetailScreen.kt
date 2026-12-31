@@ -228,7 +228,11 @@ private fun ActivityOverviewTab(ui: AppUiState, activity: Activity, accent: Colo
     val active = ui.data.activeTimer
     val today = today(zone)
     val goal = progressForActivity(activity, logs, now, ui.settings.weekStartsMonday, active, zone)
-    val goalAccent = if (goal?.kind == GoalKind.LIMIT && goal.rawRatio > 1f) MaterialTheme.colorScheme.error else accent
+    val goalAccent = when {
+        goal?.overLimit == true -> MaterialTheme.colorScheme.error
+        goal?.overTarget == true -> lifeLogColors().success
+        else -> accent
+    }
     val days = (6 downTo 0).map { offset ->
         val date = today.minusDays(offset.toLong())
         val range = dayRange(date, zone)
@@ -502,7 +506,9 @@ private fun GoalCard(activity: Activity, progress: com.lifelog.app.util.GoalProg
         GoalPeriod.NONE -> "目标"
     }
     val targetText = formatDuration(progress.targetMs)
+    val over = progress.overTarget || progress.overLimit
     val status = when {
+        progress.overTarget -> progress.targetOverStatus
         progress.kind == GoalKind.TARGET && progress.achieved -> "已达成"
         progress.kind == GoalKind.TARGET -> "距离目标还差 ${formatDuration(progress.remainingMs.coerceAtLeast(0L))}"
         else -> progress.limitStatus
@@ -512,9 +518,9 @@ private fun GoalCard(activity: Activity, progress: com.lifelog.app.util.GoalProg
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(periodLabel, style = MaterialTheme.typography.titleLarge, color = lifeLogColors().textPrimary)
-                    Text("$targetText · $status", style = MaterialTheme.typography.bodySmall, color = lifeLogColors().textSecondary)
+                    Text("$targetText · $status", style = MaterialTheme.typography.bodySmall, color = if (over) accent else lifeLogColors().textSecondary)
                 }
-                GoalRing(ratio = progress.displayRatio, accent = accent, size = 66.dp)
+                GoalRing(ratio = progress.displayRatio, percentRatio = progress.percentRatio, accent = accent, size = 66.dp)
             }
             ProgressTrack(ratio = progress.displayRatio, color = accent, height = 8.dp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -536,7 +542,7 @@ private fun GoalCard(activity: Activity, progress: com.lifelog.app.util.GoalProg
 }
 
 @Composable
-private fun GoalRing(ratio: Float, accent: Color, size: androidx.compose.ui.unit.Dp) {
+private fun GoalRing(ratio: Float, percentRatio: Float, accent: Color, size: androidx.compose.ui.unit.Dp) {
     val track = lifeLogColors().softFill
     Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -564,7 +570,7 @@ private fun GoalRing(ratio: Float, accent: Color, size: androidx.compose.ui.unit
                 )
             }
         }
-        Text("${(ratio.coerceIn(0f, 1f) * 100).toInt()}%", style = MaterialTheme.typography.labelLarge, color = accent)
+        Text("${(percentRatio * 100f).toInt()}%", style = MaterialTheme.typography.labelLarge, color = accent)
     }
 }
 

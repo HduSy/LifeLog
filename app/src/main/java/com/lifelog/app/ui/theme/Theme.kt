@@ -31,6 +31,9 @@ import com.lifelog.app.data.ThemeModeOption
 
 val Forest = Color(0xFF1F4D3A)
 val ForestSoft = Color(0xFFDDEBE1)
+val SuccessGreen = Color(0xFF4A9D68)
+val SuccessGreenSoft = Color(0xFFDDEDE0)
+val OnSuccessGreenSoft = Color(0xFF173F2A)
 val Coral = Color(0xFFD9654A)
 val Amber = Color(0xFFC28A2E)
 val Sky = Color(0xFF467B9E)
@@ -154,10 +157,25 @@ data class LifeLogExtraColors(
     val textSecondary: Color,
     val accent: Color,
     val onAccent: Color,
+    val success: Color,
+    val successContainer: Color,
+    val onSuccessContainer: Color,
 )
 
 private val LocalExtraColors = staticCompositionLocalOf {
-    LifeLogExtraColors(WarmBackground, WarmPaper, Color(0xFFE4DED3), Sand, Ink, Color(0xFF5A655E), Forest, Color(0xFFFBF8F1))
+    LifeLogExtraColors(
+        WarmBackground,
+        WarmPaper,
+        Color(0xFFE4DED3),
+        Sand,
+        Ink,
+        Color(0xFF5A655E),
+        Forest,
+        Color(0xFFFBF8F1),
+        SuccessGreen,
+        SuccessGreenSoft,
+        OnSuccessGreenSoft,
+    )
 }
 
 private val LocalLifeLogDark = staticCompositionLocalOf { false }
@@ -180,6 +198,9 @@ fun LifeLogTheme(themeMode: ThemeModeOption, content: @Composable () -> Unit) {
             textSecondary = colors.onSurfaceVariant,
             accent = colors.primary,
             onAccent = colors.onPrimary,
+            success = Color(0xFF7CC99B),
+            successContainer = Color(0xFF1B3B2B),
+            onSuccessContainer = Color(0xFFD9F0E3),
         )
     } else {
         LifeLogExtraColors(
@@ -191,6 +212,9 @@ fun LifeLogTheme(themeMode: ThemeModeOption, content: @Composable () -> Unit) {
             textSecondary = colors.onSurfaceVariant,
             accent = colors.primary,
             onAccent = colors.onPrimary,
+            success = SuccessGreen,
+            successContainer = SuccessGreenSoft,
+            onSuccessContainer = OnSuccessGreenSoft,
         )
     }
 

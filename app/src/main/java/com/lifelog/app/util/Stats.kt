@@ -39,14 +39,25 @@ data class GoalProgress(
     /** Upper-limit goals are shown as a remaining budget rather than completion progress. */
     val isLimit: Boolean get() = kind == GoalKind.LIMIT
     val overLimit: Boolean get() = isLimit && rawRatio > 1f
+    val overTarget: Boolean get() = kind == GoalKind.TARGET && rawRatio > 1f
+    val overshootMs: Long get() = (progressMs - targetMs).coerceAtLeast(0L)
+    val overshootRatio: Float get() = if (targetMs <= 0L) 0f else overshootMs.toFloat() / targetMs
     val balanceMs: Long get() = (targetMs - progressMs).coerceAtLeast(0L)
     val balanceRatio: Float get() = if (targetMs <= 0L) 0f else (balanceMs.toFloat() / targetMs).coerceIn(0f, 1f)
-    val displayRatio: Float get() = if (isLimit) balanceRatio else ratio
+    /** The bar drains with the balance for limits, then fills in warning color once exceeded. */
+    val displayRatio: Float get() = when {
+        overLimit -> 1f
+        isLimit -> balanceRatio
+        else -> ratio
+    }
+    /** Percentage label: normal progress/balance, or overshoot / target once exceeded. */
+    val percentRatio: Float get() = if (overTarget || overLimit) overshootRatio else displayRatio
     val limitStatus: String get() = if (overLimit) {
-        "已超出 ${formatDuration((-remainingMs).coerceAtLeast(0L))}"
+        "已超出 ${formatDuration(overshootMs)}"
     } else {
         "余额 ${formatDuration(balanceMs)}"
     }
+    val targetOverStatus: String get() = "超额 ${formatDuration(overshootMs)}"
 }
 
 fun periodRange(period: GoalPeriod, nowMs: Long, weekStartsMonday: Boolean, zone: ZoneId = ZoneId.systemDefault()): PeriodRange? {

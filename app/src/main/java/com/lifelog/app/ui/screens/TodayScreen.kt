@@ -218,12 +218,14 @@ fun TodayScreen(
                                         Text(
                                             text = when {
                                                 progress.isLimit -> progress.limitStatus
+                                                progress.overTarget -> progress.targetOverStatus
                                                 progress.achieved -> "已达成"
                                                 else -> formatDuration(progress.progressMs)
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = when {
                                                 progress.overLimit -> MaterialTheme.colorScheme.error
+                                                progress.overTarget -> lifeLogColors().success
                                                 progress.achieved -> colorOf(activity.color)
                                                 else -> lifeLogColors().textSecondary
                                             },
@@ -231,7 +233,11 @@ fun TodayScreen(
                                     }
                                     ProgressTrack(
                                         ratio = progress.displayRatio,
-                                        color = if (progress.overLimit) MaterialTheme.colorScheme.error else colorOf(activity.color),
+                                        color = when {
+                                            progress.overLimit -> MaterialTheme.colorScheme.error
+                                            progress.overTarget -> lifeLogColors().success
+                                            else -> colorOf(activity.color)
+                                        },
                                         height = 7.dp,
                                     )
                                 }

@@ -57,7 +57,6 @@ import com.lifelog.app.ui.theme.lifeLogColors
 import com.lifelog.app.ui.theme.LifeLogMotion
 import com.lifelog.app.util.GoalProgress
 import com.lifelog.app.util.formatDuration
-import com.lifelog.app.util.progressPercent
 
 fun colorOf(argb: Long): Color = Color(argb)
 
@@ -316,8 +315,14 @@ fun GoalBlock(
 ) {
     val color = colorOf(activity.color)
     val overLimit = progress.overLimit
-    val barColor = if (overLimit) MaterialTheme.colorScheme.error else color
+    val overTarget = progress.overTarget
+    val barColor = when {
+        overLimit -> MaterialTheme.colorScheme.error
+        overTarget -> lifeLogColors().success
+        else -> color
+    }
     val status = when {
+        progress.overTarget -> progress.targetOverStatus
         progress.kind == GoalKind.TARGET && progress.achieved -> "已达成"
         progress.kind == GoalKind.TARGET -> "还差 ${formatDuration(progress.remainingMs)}"
         else -> progress.limitStatus
@@ -330,9 +335,9 @@ fun GoalBlock(
                 color = lifeLogColors().textSecondary,
             )
             Text(
-                text = if (showPeriod) status else "${progressPercent(progress.displayRatio)}%",
+                text = if (showPeriod) status else "${(progress.percentRatio * 100f).toInt()}%",
                 style = MaterialTheme.typography.labelMedium,
-                color = if (overLimit) MaterialTheme.colorScheme.error else barColor,
+                color = barColor,
                 maxLines = 1,
             )
         }

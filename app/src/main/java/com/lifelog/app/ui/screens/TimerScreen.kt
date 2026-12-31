@@ -661,8 +661,22 @@ private fun TimerGoalCard(
 ) {
     val progress = progressForActivity(activity, ui.data.logs, ui.nowMs, ui.settings.weekStartsMonday, active) ?: return
     val overLimit = progress.overLimit
-    val cardColor = if (overLimit) MaterialTheme.colorScheme.errorContainer else lifeLogColors().card
-    val textColor = if (overLimit) MaterialTheme.colorScheme.onErrorContainer else foreground
+    val overTarget = progress.overTarget
+    val highlight = when {
+        overLimit -> MaterialTheme.colorScheme.error
+        overTarget -> lifeLogColors().success
+        else -> accent
+    }
+    val cardColor = when {
+        overLimit -> MaterialTheme.colorScheme.errorContainer
+        overTarget -> lifeLogColors().successContainer
+        else -> lifeLogColors().card
+    }
+    val textColor = when {
+        overLimit -> MaterialTheme.colorScheme.onErrorContainer
+        overTarget -> lifeLogColors().onSuccessContainer
+        else -> foreground
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -679,23 +693,24 @@ private fun TimerGoalCard(
                     )
                     Text(
                         when {
+                            progress.overTarget -> progress.targetOverStatus
                             progress.kind == GoalKind.TARGET && progress.achieved -> "已达成"
                             progress.kind == GoalKind.TARGET -> "距离目标还差 ${formatDuration(progress.remainingMs.coerceAtLeast(0L))}"
                             else -> progress.limitStatus
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = secondary,
+                        color = if (overTarget || overLimit) highlight else secondary,
                     )
                 }
                 Text(
-                    "${(progress.displayRatio * 100f).toInt()}%",
+                    "${(progress.percentRatio * 100f).toInt()}%",
                     style = MaterialTheme.typography.headlineSmall,
-                    color = if (overLimit) MaterialTheme.colorScheme.error else accent,
+                    color = highlight,
                 )
             }
             com.lifelog.app.ui.components.ProgressTrack(
                 ratio = progress.displayRatio,
-                color = if (overLimit) MaterialTheme.colorScheme.error else accent,
+                color = highlight,
                 height = 7.dp,
             )
             val live = if (active != null) com.lifelog.app.util.activeMsInRange(active, ui.nowMs, progress.range) else 0L
