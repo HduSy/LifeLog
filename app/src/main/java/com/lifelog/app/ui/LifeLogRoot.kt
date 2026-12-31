@@ -1,6 +1,15 @@
 package com.lifelog.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,7 +63,26 @@ import com.lifelog.app.ui.screens.SettingsSheet
 import com.lifelog.app.ui.screens.TimerScreen
 import com.lifelog.app.ui.screens.TodayScreen
 import com.lifelog.app.ui.theme.LifeLogTheme
+import com.lifelog.app.ui.theme.LifeLogMotion
 import com.lifelog.app.ui.theme.lifeLogColors
+
+private sealed interface RootDestination {
+    data class Tab(val tab: AppTab) : RootDestination
+    data class Detail(val activityId: Long) : RootDestination
+    data object Manager : RootDestination
+}
+
+private sealed interface RootContent {
+    data object Splash : RootContent
+    data class Timer(val overlay: Overlay.Timer) : RootContent
+    data object Main : RootContent
+}
+
+private fun RootDestination.movesForwardFrom(previous: RootDestination): Boolean = when {
+    this is RootDestination.Tab && previous is RootDestination.Tab -> this.tab.ordinal >= previous.tab.ordinal
+    this is RootDestination.Tab -> false
+    else -> true
+}
 
 @Composable
 fun LifeLogRoot(vm: AppViewModel = viewModel()) {
@@ -63,27 +91,59 @@ fun LifeLogRoot(vm: AppViewModel = viewModel()) {
     val overlay by vm.overlay.collectAsState()
     val activityDetailId by vm.activityDetailId.collectAsState()
     val activityManagerOpen by vm.activityManagerOpen.collectAsState()
+    val destination: RootDestination = activityDetailId?.let { RootDestination.Detail(it) }
+        ?: if (activityManagerOpen) RootDestination.Manager else RootDestination.Tab(currentTab)
+    val rootContent: RootContent = when {
+        !ui.ready -> RootContent.Splash
+        overlay is Overlay.Timer -> RootContent.Timer(overlay as Overlay.Timer)
+        else -> RootContent.Main
+    }
 
     LifeLogTheme(themeMode = ui.settings.themeMode) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            if (!ui.ready) {
-                SplashScreen()
-            } else if (overlay is Overlay.Timer) {
-                val timerOverlay = overlay as Overlay.Timer
-                BackHandler { vm.closeOverlay() }
-                TimerScreen(
-                    ui = ui,
-                    selectedActivityId = timerOverlay.activityId,
-                    initialMode = timerOverlay.initialMode,
-                    onBack = vm::closeOverlay,
-                    onStart = vm::startTimer,
-                    onPause = vm::pauseTimer,
-                    onResume = vm::resumeTimer,
-                    onFinish = vm::finishTimer,
-                    onDiscard = vm::discardTimer,
-                    onSetMood = vm::setTimerMood,
-                )
-            } else {
+            AnimatedContent(
+                targetState = rootContent,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    val involvesTimer = targetState is RootContent.Timer || initialState is RootContent.Timer
+                    if (involvesTimer) {
+                        val enter = fadeIn(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)) +
+                            scaleIn(
+                                animationSpec = tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing),
+                                initialScale = 0.985f,
+                            )
+                        val exit = fadeOut(tween(LifeLogMotion.FAST_MS, easing = LifeLogMotion.Easing)) +
+                            scaleOut(
+                                animationSpec = tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing),
+                                targetScale = 1.01f,
+                            )
+                        enter togetherWith exit
+                    } else {
+                        fadeIn(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)) togetherWith
+                            fadeOut(tween(LifeLogMotion.FAST_MS, easing = LifeLogMotion.Easing))
+                    }
+                },
+                label = "rootContent",
+            ) { content ->
+                when (content) {
+                    RootContent.Splash -> SplashScreen()
+                    is RootContent.Timer -> {
+                        val timerOverlay = content.overlay
+                        BackHandler { vm.closeOverlay() }
+                        TimerScreen(
+                            ui = ui,
+                            selectedActivityId = timerOverlay.activityId,
+                            initialMode = timerOverlay.initialMode,
+                            onBack = vm::closeOverlay,
+                            onStart = vm::startTimer,
+                            onPause = vm::pauseTimer,
+                            onResume = vm::resumeTimer,
+                            onFinish = vm::finishTimer,
+                            onDiscard = vm::discardTimer,
+                            onSetMood = vm::setTimerMood,
+                        )
+                    }
+                    RootContent.Main -> {
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -98,62 +158,82 @@ fun LifeLogRoot(vm: AppViewModel = viewModel()) {
                             .statusBarsPadding()
                             .then(if (activityDetailId != null || activityManagerOpen) Modifier.navigationBarsPadding() else Modifier),
                     ) {
-                        if (activityDetailId != null) {
-                            val detailId = activityDetailId!!
-                            ActivityDetailScreen(
-                                ui = ui,
-                                activityId = detailId,
-                                onBack = vm::closeActivityDetail,
-                                onEditActivity = { vm.openActivityEditor(detailId) },
-                                onOpenActions = { vm.openActivityActions(detailId) },
-                                onEditLog = { id -> vm.openLogEditor(logId = id) },
-                                onAddLog = { vm.openLogEditor(activityId = detailId) },
-                            )
-                        } else if (activityManagerOpen) {
-                            ActivityManagerScreen(
-                                ui = ui,
-                                onBack = vm::closeActivityManager,
-                                onNewActivity = { vm.openActivityEditor() },
-                                onEditActivity = { vm.openActivityEditor(it) },
-                                onReorder = vm::reorderActivities,
-                                onOpenAllActivities = {
-                                    vm.closeActivityManager()
-                                    vm.selectTab(AppTab.ACTIVITIES)
-                                },
-                            )
-                        } else when (currentTab) {
-                            AppTab.TODAY -> TodayScreen(
-                                ui = ui,
-                                onOpenActivityActions = vm::openActivityActions,
-                                onOpenActiveTimer = { vm.openTimer() },
-                                onPause = vm::pauseTimer,
-                                onResume = vm::resumeTimer,
-                                onFinish = vm::finishTimer,
-                                onAddLog = { vm.openLogEditor() },
-                                onEditLog = { id -> vm.openLogEditor(logId = id) },
-                                onOpenSettings = vm::openSettings,
-                                onOpenActivities = vm::openActivityManager,
-                            )
-                            AppTab.ACTIVITIES -> ActivitiesScreen(
-                                ui = ui,
-                                onNewActivity = { vm.openActivityEditor() },
-                                onOpenActivityActions = vm::openActivityActions,
-                                onOpenActiveTimer = { vm.openTimer() },
-                                onOpenSettings = vm::openSettings,
-                            )
-                            AppTab.INSIGHTS -> InsightsScreen(
-                                ui = ui,
-                                onOpenSettings = vm::openSettings,
-                                onOpenActivityActions = vm::openActivityActions,
-                                onOpenActivityDetail = vm::openActivityDetail,
-                            )
-                            AppTab.CALENDAR -> CalendarScreen(
-                                ui = ui,
-                                onAddLogAt = { startMs -> vm.openLogEditor(presetStartMs = startMs) },
-                                onEditLog = { id -> vm.openLogEditor(logId = id) },
-                                onOpenActiveTimer = { vm.openTimer() },
-                                onOpenSettings = vm::openSettings,
-                            )
+                        AnimatedContent(
+                            targetState = destination,
+                            modifier = Modifier.fillMaxSize(),
+                            transitionSpec = {
+                                val forward = targetState.movesForwardFrom(initialState)
+                                val enter = fadeIn(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)) +
+                                    slideInHorizontally(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)) { width ->
+                                        if (forward) width / 12 else -width / 12
+                                    }
+                                val exit = fadeOut(tween(LifeLogMotion.FAST_MS, easing = LifeLogMotion.Easing)) +
+                                    slideOutHorizontally(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)) { width ->
+                                        if (forward) -width / 16 else width / 16
+                                    }
+                                enter togetherWith exit
+                            },
+                            label = "mainDestination",
+                        ) { dest ->
+                            when (dest) {
+                                is RootDestination.Detail -> {
+                                    val detailId = dest.activityId
+                                    ActivityDetailScreen(
+                                        ui = ui,
+                                        activityId = detailId,
+                                        onBack = vm::closeActivityDetail,
+                                        onEditActivity = { vm.openActivityEditor(detailId) },
+                                        onOpenActions = { vm.openActivityActions(detailId) },
+                                        onEditLog = { id -> vm.openLogEditor(logId = id) },
+                                        onAddLog = { vm.openLogEditor(activityId = detailId) },
+                                    )
+                                }
+                                RootDestination.Manager -> ActivityManagerScreen(
+                                    ui = ui,
+                                    onBack = vm::closeActivityManager,
+                                    onNewActivity = { vm.openActivityEditor() },
+                                    onEditActivity = { vm.openActivityEditor(it) },
+                                    onReorder = vm::reorderActivities,
+                                    onOpenAllActivities = {
+                                        vm.closeActivityManager()
+                                        vm.selectTab(AppTab.ACTIVITIES)
+                                    },
+                                )
+                                is RootDestination.Tab -> when (dest.tab) {
+                                    AppTab.TODAY -> TodayScreen(
+                                        ui = ui,
+                                        onOpenActivityActions = vm::openActivityActions,
+                                        onOpenActiveTimer = { vm.openTimer() },
+                                        onPause = vm::pauseTimer,
+                                        onResume = vm::resumeTimer,
+                                        onFinish = vm::finishTimer,
+                                        onAddLog = { vm.openLogEditor() },
+                                        onEditLog = { id -> vm.openLogEditor(logId = id) },
+                                        onOpenSettings = vm::openSettings,
+                                        onOpenActivities = vm::openActivityManager,
+                                    )
+                                    AppTab.ACTIVITIES -> ActivitiesScreen(
+                                        ui = ui,
+                                        onNewActivity = { vm.openActivityEditor() },
+                                        onOpenActivityActions = vm::openActivityActions,
+                                        onOpenActiveTimer = { vm.openTimer() },
+                                        onOpenSettings = vm::openSettings,
+                                    )
+                                    AppTab.INSIGHTS -> InsightsScreen(
+                                        ui = ui,
+                                        onOpenSettings = vm::openSettings,
+                                        onOpenActivityActions = vm::openActivityActions,
+                                        onOpenActivityDetail = vm::openActivityDetail,
+                                    )
+                                    AppTab.CALENDAR -> CalendarScreen(
+                                        ui = ui,
+                                        onAddLogAt = { startMs -> vm.openLogEditor(presetStartMs = startMs) },
+                                        onEditLog = { id -> vm.openLogEditor(logId = id) },
+                                        onOpenActiveTimer = { vm.openTimer() },
+                                        onOpenSettings = vm::openSettings,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -196,10 +276,12 @@ fun LifeLogRoot(vm: AppViewModel = viewModel()) {
                         )
                     }
                     is Overlay.Timer, null -> Unit
+                    }
                 }
             }
         }
     }
+}
 }
 
 @Composable
@@ -245,7 +327,7 @@ private fun LifeBottomBar(selected: AppTab, onSelect: (AppTab) -> Unit) {
                             .height(48.dp)
                             .clip(RoundedCornerShape(23.dp))
                             .background(background)
-                            .clickable(interactionSource = null, indication = null, role = Role.Tab) { onSelect(tab) },
+                            .clickable(role = Role.Tab) { onSelect(tab) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(tabIcon(tab), contentDescription = tab.label, tint = content, modifier = Modifier.size(23.dp))

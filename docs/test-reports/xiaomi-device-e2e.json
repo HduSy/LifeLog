@@ -10,9 +10,9 @@
     "abi": "arm64-v8a",
     "resolution": "1220x2656"
   },
-  "startedAt": "2026-12-31T08:56:14.852357+00:00",
-  "finishedAt": "2026-12-31T09:02:39.437456+00:00",
-  "durationSeconds": 384.6,
+  "startedAt": "2026-12-31T09:23:07.376247+00:00",
+  "finishedAt": "2026-12-31T09:29:31.434447+00:00",
+  "durationSeconds": 384.1,
   "result": "passed",
   "steps": [
     {
@@ -28,7 +28,7 @@
     {
       "name": "Start stopwatch, foreground service and notification",
       "status": "passed",
-      "seconds": 7.5
+      "seconds": 7.4
     },
     {
       "name": "Record mood and enter full-screen focus mode",
@@ -58,22 +58,22 @@
     {
       "name": "Abandon a short stopwatch session without logging",
       "status": "passed",
-      "seconds": 29.2
+      "seconds": 29.3
     },
     {
       "name": "Countdown and Pomodoro modes appear in the timer setup",
       "status": "passed",
-      "seconds": 30.7
+      "seconds": 30.6
     },
     {
       "name": "Finish a stopwatch from the new bottom bar",
       "status": "passed",
-      "seconds": 23.5
+      "seconds": 23.6
     },
     {
       "name": "Edit activity and search/select a coffee icon, then discard",
       "status": "passed",
-      "seconds": 36.2
+      "seconds": 36.5
     },
     {
       "name": "Open Insights and find the activity distribution",
@@ -83,7 +83,7 @@
     {
       "name": "Switch year chart views and select a month",
       "status": "passed",
-      "seconds": 77.1
+      "seconds": 76.3
     },
     {
       "name": "Open Calendar and find the selected day",
@@ -93,19 +93,19 @@
     {
       "name": "Open Settings and close it",
       "status": "passed",
-      "seconds": 14.4
+      "seconds": 14.5
     },
     {
       "name": "Reorder home activities by dragging and verify",
       "status": "passed",
-      "seconds": 30.3
+      "seconds": 30.1
     },
     {
       "name": "Clear test data and leave a clean Today screen",
       "status": "passed",
-      "seconds": 4.7
+      "seconds": 4.8
     }
   ],
   "apk": "dist/LifeLog-1.0.0.apk",
-  "apkSha256": "e236403bc41e31ce13a23ddefb09f0e9fa8f17bdb9dcda5002d0cf0835c570f0"
+  "apkSha256": "0b076b0a41ead4213c1b5c0b440df9f8b6a3331f54c68897d48995efd29775f4"
 }

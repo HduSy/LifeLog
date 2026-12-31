@@ -154,7 +154,7 @@ fun ActivitiesScreen(
             activities.chunked(2).forEachIndexed { index, rowActivities ->
                 item(key = "row-${category?.id ?: 0L}-$index") {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().animateItem(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         rowActivities.forEach { activity ->

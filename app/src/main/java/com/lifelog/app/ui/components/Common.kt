@@ -2,6 +2,8 @@ package com.lifelog.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,6 +56,7 @@ import com.lifelog.app.data.Activity
 import com.lifelog.app.data.GoalKind
 import com.lifelog.app.ui.iconFor
 import com.lifelog.app.ui.theme.lifeLogColors
+import com.lifelog.app.ui.theme.LifeLogMotion
 import com.lifelog.app.util.GoalProgress
 import com.lifelog.app.util.formatDuration
 import com.lifelog.app.util.progressPercent
@@ -267,7 +270,7 @@ fun SegmentedOptions(
                     .height(36.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(bg)
-                    .clickable(interactionSource = null, indication = null, role = Role.Tab) { onSelect(index) },
+                    .clickable(role = Role.Tab) { onSelect(index) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
@@ -284,7 +287,11 @@ fun ProgressTrack(
     height: Dp = 8.dp,
     track: Color = lifeLogColors().softFill,
 ) {
-    val clamped = ratio.coerceIn(0f, 1f)
+    val clamped by animateFloatAsState(
+        targetValue = ratio.coerceIn(0f, 1f),
+        animationSpec = tween(LifeLogMotion.PROGRESS_MS, easing = LifeLogMotion.Easing),
+        label = "progressTrack",
+    )
     Canvas(modifier = modifier.fillMaxWidth().height(height)) {
         val radius = size.height / 2f
         drawRoundRect(

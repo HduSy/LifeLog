@@ -1,6 +1,13 @@
 package com.lifelog.app.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -68,6 +75,7 @@ import com.lifelog.app.ui.components.ProgressTrack
 import com.lifelog.app.ui.components.colorOf
 import com.lifelog.app.ui.theme.lifeLogColors
 import com.lifelog.app.ui.theme.isLifeLogDarkTheme
+import com.lifelog.app.ui.theme.LifeLogMotion
 import com.lifelog.app.util.HourBucket
 import com.lifelog.app.util.PeriodRange
 import com.lifelog.app.util.activityTotalsIncludingActive
@@ -316,38 +324,57 @@ private fun YearChartCard(
                     }
                 }
             }
-            Box(Modifier.fillMaxWidth().height(296.dp), contentAlignment = Alignment.Center) {
-                when (chart) {
-                    YearChart.DISTRIBUTION -> YearDistributionChart(
-                        totals = sortedTotals,
-                        activities = activities,
-                        totalMs = totalMs,
-                        selectedActivityId = selectedActivityId,
-                        onSelectActivity = onSelectActivity,
-                    )
-                    YearChart.MONTHS -> YearMonthBars(
-                        months = months,
-                        activities = activities,
-                        selectedMonth = selectedMonth,
-                        year = year,
-                        onSelectMonth = onSelectMonth,
-                    )
-                    YearChart.RING -> YearRingChart(
-                        months = months,
-                        activities = activities,
-                        selectedMonth = selectedMonth,
-                        onSelectMonth = onSelectMonth,
-                    )
-                    YearChart.HOURS -> YearHourClock(
-                        hours = hours,
-                        totalMs = totalMs,
-                        selectedHour = selectedHour,
-                        year = year,
-                        isCurrentYear = isCurrentYear,
-                        use24Hour = use24Hour,
-                        activities = activities,
-                        onSelectHour = onSelectHour,
-                    )
+            AnimatedContent(
+                targetState = chart,
+                modifier = Modifier.fillMaxWidth().height(296.dp),
+                transitionSpec = {
+                    val enter = fadeIn(tween(LifeLogMotion.FAST_MS, easing = LifeLogMotion.Easing)) +
+                        scaleIn(
+                            animationSpec = tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing),
+                            initialScale = 0.975f,
+                        )
+                    val exit = fadeOut(tween(100, easing = LifeLogMotion.Easing)) +
+                        scaleOut(
+                            animationSpec = tween(LifeLogMotion.FAST_MS, easing = LifeLogMotion.Easing),
+                            targetScale = 1.01f,
+                        )
+                    enter togetherWith exit
+                },
+                label = "yearChart",
+            ) { targetChart ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    when (targetChart) {
+                        YearChart.DISTRIBUTION -> YearDistributionChart(
+                            totals = sortedTotals,
+                            activities = activities,
+                            totalMs = totalMs,
+                            selectedActivityId = selectedActivityId,
+                            onSelectActivity = onSelectActivity,
+                        )
+                        YearChart.MONTHS -> YearMonthBars(
+                            months = months,
+                            activities = activities,
+                            selectedMonth = selectedMonth,
+                            year = year,
+                            onSelectMonth = onSelectMonth,
+                        )
+                        YearChart.RING -> YearRingChart(
+                            months = months,
+                            activities = activities,
+                            selectedMonth = selectedMonth,
+                            onSelectMonth = onSelectMonth,
+                        )
+                        YearChart.HOURS -> YearHourClock(
+                            hours = hours,
+                            totalMs = totalMs,
+                            selectedHour = selectedHour,
+                            year = year,
+                            isCurrentYear = isCurrentYear,
+                            use24Hour = use24Hour,
+                            activities = activities,
+                            onSelectHour = onSelectHour,
+                        )
+                    }
                 }
             }
         }

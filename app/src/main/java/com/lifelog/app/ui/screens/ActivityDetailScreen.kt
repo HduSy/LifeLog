@@ -1,6 +1,13 @@
 package com.lifelog.app.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +73,7 @@ import com.lifelog.app.ui.components.SegmentedOptions
 import com.lifelog.app.ui.components.colorOf
 import com.lifelog.app.ui.components.inkOn
 import com.lifelog.app.ui.theme.isLifeLogDarkTheme
+import com.lifelog.app.ui.theme.LifeLogMotion
 import com.lifelog.app.ui.theme.lifeLogColors
 import com.lifelog.app.util.PeriodRange
 import com.lifelog.app.util.activeMsInRange
@@ -199,10 +207,28 @@ fun ActivityDetailScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        when (tab) {
-            ActivityDetailTab.OVERVIEW -> ActivityOverviewTab(ui = ui, activity = activity, accent = accent)
-            ActivityDetailTab.INSIGHTS -> ActivityInsightsTab(ui = ui, activity = activity, accent = accent)
-            ActivityDetailTab.LOGS -> ActivityLogsTab(ui = ui, activity = activity, onEditLog = onEditLog, onAddLog = onAddLog)
+        AnimatedContent(
+            targetState = tab,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            transitionSpec = {
+                val forward = targetState.ordinal >= initialState.ordinal
+                val enter = fadeIn(tween(LifeLogMotion.FAST_MS, easing = LifeLogMotion.Easing)) +
+                    slideInHorizontally(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)) { width ->
+                        if (forward) width / 14 else -width / 14
+                    }
+                val exit = fadeOut(tween(100, easing = LifeLogMotion.Easing)) +
+                    slideOutHorizontally(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)) { width ->
+                        if (forward) -width / 18 else width / 18
+                    }
+                enter togetherWith exit
+            },
+            label = "activityDetailTab",
+        ) { targetTab ->
+            when (targetTab) {
+                ActivityDetailTab.OVERVIEW -> ActivityOverviewTab(ui = ui, activity = activity, accent = accent)
+                ActivityDetailTab.INSIGHTS -> ActivityInsightsTab(ui = ui, activity = activity, accent = accent)
+                ActivityDetailTab.LOGS -> ActivityLogsTab(ui = ui, activity = activity, onEditLog = onEditLog, onAddLog = onAddLog)
+            }
         }
     }
 }
@@ -449,7 +475,7 @@ private fun ActivityLogsTab(ui: AppUiState, activity: Activity, onEditLog: (Long
                 }
             }
             items(entries, key = { it.id }) { log ->
-                LifeCard(onClick = { onEditLog(log.id) }, contentPadding = 14.dp, shape = RoundedCornerShape(22.dp)) {
+                LifeCard(modifier = Modifier.animateItem(), onClick = { onEditLog(log.id) }, contentPadding = 14.dp, shape = RoundedCornerShape(22.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(

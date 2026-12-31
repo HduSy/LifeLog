@@ -190,6 +190,7 @@ fun TodayScreen(
                         StartActivityCard(
                             activity = activity,
                             isCurrent = active?.activityId == activity.id,
+                            modifier = Modifier.animateItem(),
                             onClick = {
                                 if (active?.activityId == activity.id) onOpenActiveTimer() else onOpenActivityActions(activity.id)
                             },
@@ -255,6 +256,7 @@ fun TodayScreen(
                         moodKey = log.mood,
                         use24Hour = ui.settings.use24Hour,
                         onClick = { onEditLog(log.id) },
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -398,11 +400,11 @@ private fun ActiveTimerCard(
 }
 
 @Composable
-private fun StartActivityCard(activity: Activity, isCurrent: Boolean, onClick: () -> Unit) {
+private fun StartActivityCard(activity: Activity, isCurrent: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val color = colorOf(activity.color)
     Surface(
         onClick = onClick,
-        modifier = Modifier.width(138.dp),
+        modifier = modifier.width(138.dp),
         shape = RoundedCornerShape(24.dp),
         color = color.copy(alpha = 0.13f),
     ) {

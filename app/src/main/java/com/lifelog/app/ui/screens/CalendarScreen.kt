@@ -1,5 +1,12 @@
 package com.lifelog.app.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,6 +59,7 @@ import com.lifelog.app.ui.components.RoundIconButton
 import com.lifelog.app.ui.components.TopBar
 import com.lifelog.app.ui.components.colorOf
 import com.lifelog.app.ui.theme.lifeLogColors
+import com.lifelog.app.ui.theme.LifeLogMotion
 import com.lifelog.app.util.activeMsInRange
 import com.lifelog.app.util.dayRange
 import com.lifelog.app.util.formatClock
@@ -93,10 +101,6 @@ fun CalendarScreen(
     val currentMonth = YearMonth.from(today)
     val selectedDate = LocalDate.ofEpochDay(selectedEpochDay)
     val startDay = if (ui.settings.weekStartsMonday) DayOfWeek.MONDAY else DayOfWeek.SUNDAY
-    val offset = (displayed.atDay(1).dayOfWeek.value - startDay.value + 7) % 7
-    val dayCount = displayed.lengthOfMonth()
-    val cells: List<LocalDate?> = List(offset) { null } + (1..dayCount).map { displayed.atDay(it) }
-
     val statsByDay: Map<LocalDate, CalendarDayStat> = buildMap {
         val byDay = mutableMapOf<LocalDate, MutableMap<Long, Long>>()
         ui.data.logs.forEach { log ->
@@ -180,24 +184,31 @@ fun CalendarScreen(
                             )
                         }
                     }
-                    cells.chunked(7).forEach { week ->
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                            week.forEach { date ->
-                                if (date == null) {
-                                    Spacer(Modifier.weight(1f).height(48.dp))
-                                } else {
-                                    CalendarDayCell(
-                                        date = date,
-                                        selected = date == selectedDate,
-                                        isToday = date == today,
-                                        stat = statsByDay[date],
-                                        onClick = { selectedEpochDay = date.toEpochDay() },
-                                        modifier = Modifier.weight(1f),
-                                    )
+                    AnimatedContent(
+                        targetState = displayed,
+                        modifier = Modifier.fillMaxWidth(),
+                        transitionSpec = {
+                            val forward = targetState > initialState
+                            val enter = fadeIn(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)) +
+                                slideInHorizontally(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)) { width ->
+                                    if (forward) width / 10 else -width / 10
                                 }
-                            }
-                            repeat(7 - week.size) { Spacer(Modifier.weight(1f).height(48.dp)) }
-                        }
+                            val exit = fadeOut(tween(LifeLogMotion.FAST_MS, easing = LifeLogMotion.Easing)) +
+                                slideOutHorizontally(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)) { width ->
+                                    if (forward) -width / 12 else width / 12
+                                }
+                            enter togetherWith exit
+                        },
+                        label = "calendarMonth",
+                    ) { month ->
+                        CalendarMonthGrid(
+                            month = month,
+                            startDay = startDay,
+                            selectedDate = selectedDate,
+                            today = today,
+                            statsByDay = statsByDay,
+                            onSelectDate = { selectedEpochDay = it.toEpochDay() },
+                        )
                     }
                     if (displayed != currentMonth) {
                         Surface(
@@ -295,8 +306,43 @@ fun CalendarScreen(
                         moodKey = log.mood,
                         use24Hour = ui.settings.use24Hour,
                         onClick = { onEditLog(log.id) },
+                        modifier = Modifier.animateItem(),
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarMonthGrid(
+    month: YearMonth,
+    startDay: DayOfWeek,
+    selectedDate: LocalDate,
+    today: LocalDate,
+    statsByDay: Map<LocalDate, CalendarDayStat>,
+    onSelectDate: (LocalDate) -> Unit,
+) {
+    val offset = (month.atDay(1).dayOfWeek.value - startDay.value + 7) % 7
+    val cells: List<LocalDate?> = List(offset) { null } + (1..month.lengthOfMonth()).map { month.atDay(it) }
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        cells.chunked(7).forEach { week ->
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                week.forEach { date ->
+                    if (date == null) {
+                        Spacer(Modifier.weight(1f).height(48.dp))
+                    } else {
+                        CalendarDayCell(
+                            date = date,
+                            selected = date == selectedDate,
+                            isToday = date == today,
+                            stat = statsByDay[date],
+                            onClick = { onSelectDate(date) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                repeat(7 - week.size) { Spacer(Modifier.weight(1f).height(48.dp)) }
             }
         }
     }

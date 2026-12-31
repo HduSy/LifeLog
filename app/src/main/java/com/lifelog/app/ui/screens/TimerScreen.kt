@@ -10,6 +10,18 @@ import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -91,6 +103,7 @@ import com.lifelog.app.ui.components.ActivityGlyph
 import com.lifelog.app.ui.components.RoundIconButton
 import com.lifelog.app.ui.components.SegmentedOptions
 import com.lifelog.app.ui.theme.Ink
+import com.lifelog.app.ui.theme.LifeLogMotion
 import com.lifelog.app.ui.theme.SyncDialogSystemBars
 import com.lifelog.app.ui.theme.isLifeLogDarkTheme
 import com.lifelog.app.ui.theme.lifeLogColors
@@ -176,6 +189,11 @@ fun TimerScreen(
             timer.mode == TimerMode.STOPWATCH -> ((elapsed % 60_000L).toFloat() / 60_000f).coerceIn(0f, 1f)
             else -> if ((currentTarget ?: 0L) > 0L) (elapsed.toFloat() / currentTarget!!.toFloat()).coerceIn(0f, 1f) else 0f
         }
+        val animatedRingRatio by animateFloatAsState(
+            targetValue = ringRatio,
+            animationSpec = tween(LifeLogMotion.RING_MS, easing = LinearEasing),
+            label = "timerRing",
+        )
         val primaryText = when {
             timer == null -> if (displayMode == TimerMode.STOPWATCH) "00:00" else formatTimer(countdownMinutes * 60_000L)
             timer.mode == TimerMode.STOPWATCH -> formatTimer(elapsed)
@@ -215,7 +233,7 @@ fun TimerScreen(
             FocusTimerContent(
                 activity = activity,
                 primaryText = primaryText,
-                ringRatio = ringRatio,
+                ringRatio = animatedRingRatio,
                 accent = accent,
                 paused = timer.paused,
                 onDiscard = { showDiscardConfirm = true },
@@ -248,7 +266,7 @@ fun TimerScreen(
                 Spacer(Modifier.height(8.dp))
                 Box(contentAlignment = Alignment.Center) {
                     TimerRing(
-                        ratio = ringRatio,
+                        ratio = animatedRingRatio,
                         accent = accent,
                         track = ringTrack,
                         size = 286.dp,
@@ -280,19 +298,27 @@ fun TimerScreen(
                 Spacer(Modifier.height(18.dp))
 
                 if (!focusMode) {
-                    if (timer == null) {
-                        ModeSetup(
-                            mode = mode,
-                            onModeChange = { mode = it },
-                            countdownMinutes = countdownMinutes,
-                            onCountdownMinutesChange = { countdownMinutes = it },
-                            accent = accent,
-                            foreground = foreground,
-                            secondary = secondary,
-                            roundButtonBackground = roundButtonBackground,
-                            activeTimer = false,
-                        )
-                        Spacer(Modifier.height(16.dp))
+                    AnimatedVisibility(
+                        visible = timer == null,
+                        enter = fadeIn(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)) +
+                            expandVertically(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)),
+                        exit = fadeOut(tween(LifeLogMotion.FAST_MS, easing = LifeLogMotion.Easing)) +
+                            shrinkVertically(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)),
+                    ) {
+                        Column {
+                            ModeSetup(
+                                mode = mode,
+                                onModeChange = { mode = it },
+                                countdownMinutes = countdownMinutes,
+                                onCountdownMinutesChange = { countdownMinutes = it },
+                                accent = accent,
+                                foreground = foreground,
+                                secondary = secondary,
+                                roundButtonBackground = roundButtonBackground,
+                                activeTimer = false,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                        }
                     }
 
                     if (activity.hasGoal) {
@@ -308,7 +334,13 @@ fun TimerScreen(
                         Spacer(Modifier.height(14.dp))
                     }
 
-                    if (timer != null) {
+                    AnimatedVisibility(
+                        visible = timer != null,
+                        enter = fadeIn(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)) +
+                            expandVertically(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)),
+                        exit = fadeOut(tween(LifeLogMotion.FAST_MS, easing = LifeLogMotion.Easing)) +
+                            shrinkVertically(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)),
+                    ) {
                         QuickActionsRow(
                             mood = Mood.fromKey(displayedMood),
                             onMoodClick = { showMoodSheet = true },
@@ -782,6 +814,59 @@ private fun MoodPickerSheet(selected: Mood?, onSelect: (String) -> Unit, onDismi
 
 @Composable
 private fun TimerBottomBar(
+    modifier: Modifier,
+    timer: com.lifelog.app.data.ActiveTimer?,
+    paused: Boolean,
+    accent: Color,
+    onAccent: Color,
+    foreground: Color,
+    darkTheme: Boolean,
+    outlineColor: Color,
+    onStart: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onFinish: () -> Unit,
+    onDiscard: () -> Unit,
+) {
+    AnimatedContent(
+        targetState = timer != null,
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.BottomCenter,
+        transitionSpec = {
+            val enter = fadeIn(tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing)) +
+                scaleIn(
+                    animationSpec = tween(LifeLogMotion.STANDARD_MS, easing = LifeLogMotion.Easing),
+                    initialScale = 0.96f,
+                )
+            val exit = fadeOut(tween(LifeLogMotion.FAST_MS, easing = LifeLogMotion.Easing)) +
+                scaleOut(
+                    animationSpec = tween(LifeLogMotion.FAST_MS, easing = LifeLogMotion.Easing),
+                    targetScale = 0.97f,
+                )
+            enter togetherWith exit
+        },
+        label = "timerBottomBar",
+    ) { running ->
+        TimerBottomBarContent(
+            modifier = Modifier,
+            timer = if (running) timer else null,
+            paused = paused,
+            accent = accent,
+            onAccent = onAccent,
+            foreground = foreground,
+            darkTheme = darkTheme,
+            outlineColor = outlineColor,
+            onStart = onStart,
+            onPause = onPause,
+            onResume = onResume,
+            onFinish = onFinish,
+            onDiscard = onDiscard,
+        )
+    }
+}
+
+@Composable
+private fun TimerBottomBarContent(
     modifier: Modifier,
     timer: com.lifelog.app.data.ActiveTimer?,
     paused: Boolean,
