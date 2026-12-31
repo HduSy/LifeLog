@@ -40,7 +40,6 @@ import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Spa
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -74,9 +73,12 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -102,6 +104,7 @@ private val TimerDarkBottom = Color(0xFF0A0F0D)
 private val TimerLightTop = Color(0xFFFCF8F1)
 private val TimerLightBottom = Color(0xFFF0E6D6)
 private val TimerCream = Color(0xFFF4EFE5)
+private val AbandonRed = Color(0xFFD9534F)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -197,21 +200,12 @@ fun TimerScreen(
         val scrollState = rememberScrollState()
 
         if (showDiscardConfirm && timer != null) {
-            AlertDialog(
-                onDismissRequest = { showDiscardConfirm = false },
-                title = { Text("丢弃这次计时？", style = MaterialTheme.typography.titleLarge) },
-                text = { Text("当前 ${formatTimer(if (timer.mode == TimerMode.STOPWATCH) elapsed else (remaining ?: 0L))} 不会保存成记录。", style = MaterialTheme.typography.bodyMedium) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        showDiscardConfirm = false
-                        onDiscard()
-                    }) { Text("丢弃", color = MaterialTheme.colorScheme.error) }
+            AbandonTimerDialog(
+                onDismiss = { showDiscardConfirm = false },
+                onConfirm = {
+                    showDiscardConfirm = false
+                    onDiscard()
                 },
-                dismissButton = {
-                    TextButton(onClick = { showDiscardConfirm = false }) { Text("继续计时") }
-                },
-                shape = RoundedCornerShape(26.dp),
-                containerColor = MaterialTheme.colorScheme.surface,
             )
         }
 
@@ -366,6 +360,58 @@ fun TimerScreen(
 }
 
 @Composable
+private fun AbandonTimerDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.84f),
+            shape = RoundedCornerShape(32.dp),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 24.dp,
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 26.dp)) {
+                SyncDialogSystemBars()
+                Text(
+                    "放弃计时器？",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = lifeLogColors().textPrimary,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "到目前为止追踪的时间将不会被保存。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = lifeLogColors().textSecondary,
+                )
+                Spacer(Modifier.height(26.dp))
+                Surface(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CircleShape,
+                    color = lifeLogColors().softFill,
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
+                        Text("取消", style = MaterialTheme.typography.titleMedium, color = lifeLogColors().textPrimary)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Surface(
+                    onClick = onConfirm,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CircleShape,
+                    color = AbandonRed,
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
+                        Text("放弃", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun FocusTimerContent(
     activity: com.lifelog.app.data.Activity,
     primaryText: String,
@@ -434,7 +480,7 @@ private fun FocusTimerContent(
             ) {
                 TimerActionButton(
                     icon = Icons.Outlined.DeleteOutline,
-                    contentDescription = "丢弃",
+                    contentDescription = "放弃",
                     onClick = onDiscard,
                     size = 50.dp,
                     background = sideButton,
@@ -785,7 +831,7 @@ private fun TimerBottomBar(
         ) {
             TimerActionButton(
                 icon = Icons.Outlined.DeleteOutline,
-                contentDescription = "丢弃",
+                contentDescription = "放弃",
                 onClick = onDiscard,
                 size = 50.dp,
                 background = if (darkTheme) Color(0xFF3E2522) else Color(0xFFF7DBD4),

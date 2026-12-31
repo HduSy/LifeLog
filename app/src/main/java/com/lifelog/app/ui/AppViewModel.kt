@@ -257,7 +257,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             repo.discardTimer()
             TimerService.stop(app)
             if (_overlay.value is Overlay.Timer) _overlay.value = null
-            toast("已丢弃本次计时")
+            toast("已放弃本次计时")
         }
     }
 
