@@ -12,7 +12,11 @@ LifeLog 是一个只属于你的时间记录 Android App：选一项活动，开
 | **活动** | **洞察** | **日历** |
 | ![活动](docs/screenshots/activities.png) | ![洞察](docs/screenshots/insights.png) | ![日历](docs/screenshots/calendar.png) |
 
-截图来自 Android 15（API 35）模拟器上的实际运行，示例数据是测试时输入的。深色模式见 [docs/screenshots/dark.png](docs/screenshots/dark.png)，小米 17 Pro 真机效果见 [docs/screenshots/phone-today.png](docs/screenshots/phone-today.png)。
+截图来自小米 17 Pro 真机上的实际运行，示例数据是为截图临时写入的；当前底栏只保留图标。深色模式见 [docs/screenshots/dark.png](docs/screenshots/dark.png)，深色计时页见 [docs/screenshots/timer-dark.png](docs/screenshots/timer-dark.png)，干净的初始真机首页见 [docs/screenshots/phone-today.png](docs/screenshots/phone-today.png)。
+
+## UI 控件库选项
+
+当前 UI 的底座是 Jetpack Compose + Material 3，另有一层自定义组件。其他可选的热门控件库与官网入口整理在 [docs/ui-libraries.md](docs/ui-libraries.md)。
 
 ## 能做什么
 
@@ -23,7 +27,7 @@ LifeLog 是一个只属于你的时间记录 Android App：选一项活动，开
 - **今日**：今日总时长、进行中的计时、快速开始、今日目标进度和今天的时间线。
 - **洞察**：日 / 周 / 月切换，总时长、记录数、日均、占比环图、柱状趋势、活动分布。
 - **日历**：按月回看每天有没有记录，点选任意一天查看时间线并补记。
-- **外观**：浅色、深色、跟随系统；Quicksand + Rubik 字体；独立的计时沉浸界面。
+- **外观**：浅色、深色、跟随系统；计时页随主题切换；Quicksand + Rubik 字体；底部导航仅保留图标；分段控件、开关与底栏状态即时切换，不加颜色渐变动画。
 - **备份**：导出 / 导入完整的 JSON 备份，换手机时可以把活动和历史一起带走。
 
 ## 快速开始
@@ -92,7 +96,7 @@ LifeLog 会预置几个容易上手的示例：分类「健康 / 学习 / 工作
 - `./gradlew :app:assembleRelease`：通过，生成可安装的 `app/build/outputs/apk/release/app-release.apk`。
 - Android 15 / API 35 模拟器（Pixel 6）上使用 release 包走通：首次启动预置数据 → 正计时 / 倒计时 → 暂停 / 继续 / 结束 → 从通知栏暂停、继续、结束 → 倒计时自动结束并写入日志 → 进程重启后计时续接 → 手动补记 → 活动编辑、归档入口、图标选择（嵌套底部弹层 + 搜索） → 洞察（日 / 周 / 月） → 日历 → 深色模式 → 备份导出与导入。
 - **小米 17 Pro 真机安装成功**：`dist/LifeLog-1.0.0.apk` 通过 USB 安装（`INSTALL_FAILED_USER_RESTRICTED` 时在开发者选项打开“USB安装”后通过），在 Android 17 / HyperOS 上启动正常，并确认前台计时服务与常驻通知能正常工作；测试完成后已清除测试记录，App 留在未登录、零记录的新手状态。
-- **小米 17 Pro 真机自动化测试 11 / 11 通过**：`scripts/device_e2e.py` 用 ADB + UIAutomator 驱动已安装的 release 包，耗时 139.2 秒，覆盖首页、计时、通知状态、暂停 / 继续、结束写入、手动补记、活动图标搜索、洞察、日历、设置与数据清理。报告见 [docs/test-reports/xiaomi-device-e2e.md](docs/test-reports/xiaomi-device-e2e.md)。
+- **小米 17 Pro 真机自动化测试 11 / 11 通过**：`scripts/device_e2e.py` 用 ADB + UIAutomator 驱动已安装的 release 包，耗时 148.2 秒，覆盖首页、计时、通知状态、暂停 / 继续、结束写入、手动补记、活动图标搜索、洞察、日历、设置与数据清理；本次运行基于浅色 / 深色修复、图标化底栏和去动画切换后的构建。报告见 [docs/test-reports/xiaomi-device-e2e.md](docs/test-reports/xiaomi-device-e2e.md)。
 
 这些是自动化执行与手工点按的运行记录。
 

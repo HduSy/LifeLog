@@ -1,7 +1,6 @@
 package com.lifelog.app.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,7 +59,7 @@ fun LifeLogRoot(vm: AppViewModel = viewModel()) {
     val currentTab by vm.tab.collectAsState()
     val overlay by vm.overlay.collectAsState()
 
-    LifeLogTheme(themeMode = ui.settings.themeMode, forceDarkBars = overlay is Overlay.Timer) {
+    LifeLogTheme(themeMode = ui.settings.themeMode) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             if (!ui.ready) {
                 SplashScreen()
@@ -191,26 +190,18 @@ private fun LifeBottomBar(selected: AppTab, onSelect: (AppTab) -> Unit) {
             Row(modifier = Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 AppTab.entries.forEach { tab ->
                     val isSelected = tab == selected
-                    val background by animateColorAsState(
-                        if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                        label = "tab-bg",
-                    )
-                    val content by animateColorAsState(
-                        if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else lifeLogColors().textSecondary,
-                        label = "tab-fg",
-                    )
-                    Column(
+                    val background = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                    val content = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else lifeLogColors().textSecondary
+                    Box(
                         modifier = Modifier
                             .weight(1f)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(23.dp))
                             .background(background)
-                            .clickable(role = Role.Tab) { onSelect(tab) }
-                            .padding(vertical = 9.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                            .clickable(interactionSource = null, indication = null, role = Role.Tab) { onSelect(tab) },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Icon(tabIcon(tab), contentDescription = tab.label, tint = content, modifier = Modifier.size(21.dp))
-                        Text(tab.label, style = MaterialTheme.typography.labelSmall, color = content, maxLines = 1)
+                        Icon(tabIcon(tab), contentDescription = tab.label, tint = content, modifier = Modifier.size(23.dp))
                     }
                 }
             }

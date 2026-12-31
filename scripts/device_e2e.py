@@ -100,8 +100,11 @@ class Device:
         self.shell("am", "force-stop", PKG, check=False)
         self.shell("pm", "clear", PKG)
         self.shell("pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS", check=False)
+        self.shell("input", "keyevent", "224", check=False)
+        self.shell_text("wm dismiss-keyguard", check=False)
         self.shell("am", "start", "-W", "-n", "%s/%s" % (PKG, ACTIVITY))
         self.wait_text("今日已记录", timeout=20)
+        time.sleep(1.0)
 
     # -------------------------------------------------------------- ui reading
     def dump_nodes(self) -> List[Node]:
@@ -366,9 +369,19 @@ def build_flow(device: Device, runner: Runner) -> Callable[[], None]:
             raise TestFailure("timer service should not be active on a fresh install")
 
     def open_timer() -> None:
-        device.tap_text("阅读", index=0)
-        device.wait_text("开始计时", 8)
-        device.wait_text("准备开始", 8)
+        # The first tap after a fresh install is occasionally consumed by the
+        # Launcher / MIUI while the new task is still settling. Retry once if
+        # the timer screen has not opened yet.
+        for attempt in range(2):
+            device.tap_text("阅读", index=0)
+            try:
+                device.wait_text("开始计时", 3)
+                device.wait_text("准备开始", 8)
+                return
+            except TestFailure:
+                if attempt == 1:
+                    raise
+                time.sleep(1.0)
 
     def start_stopwatch() -> None:
         device.tap_text("开始计时")
@@ -446,6 +459,8 @@ def build_flow(device: Device, runner: Runner) -> Callable[[], None]:
         device.shell("am", "force-stop", PKG, check=False)
         device.shell("pm", "clear", PKG)
         device.shell("pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS", check=False)
+        device.shell("input", "keyevent", "224", check=False)
+        device.shell_text("wm dismiss-keyguard", check=False)
         device.shell("am", "start", "-W", "-n", "%s/%s" % (PKG, ACTIVITY))
         device.wait_text("今日已记录", 20)
         device.wait_text("0 条记录", 10)
@@ -506,8 +521,11 @@ def main() -> int:
         device.shell("am", "force-stop", PKG, check=False)
         device.shell("pm", "clear", PKG)
         device.shell("pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS", check=False)
+        device.shell("input", "keyevent", "224", check=False)
+        device.shell_text("wm dismiss-keyguard", check=False)
         device.shell("am", "start", "-W", "-n", "%s/%s" % (PKG, ACTIVITY))
         device.wait_text("今日已记录", 20)
+        time.sleep(1.5)
 
         runner = Runner(device, args.report, args.artifacts)
         report = {

@@ -1,7 +1,5 @@
 package com.lifelog.app.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -58,7 +57,44 @@ import com.lifelog.app.util.progressPercent
 
 fun colorOf(argb: Long): Color = Color(argb)
 
-fun inkOn(color: Color): Color = if (color.luminance() > 0.55f) Color(0xFF1B2520) else Color(0xFFFBF8F1)
+fun inkOn(color: Color): Color = if (color.luminance() > 0.40f) Color(0xFF1B2520) else Color(0xFFFBF8F1)
+
+/**
+ * A deliberately un-animated switch. The platform Switch interpolates its
+ * track and thumb through a grey state; LifeLog switches highlight instantly.
+ */
+@Composable
+fun LifeSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val track = if (checked) MaterialTheme.colorScheme.primary else lifeLogColors().softFill
+    val thumb = if (checked) MaterialTheme.colorScheme.onPrimary else lifeLogColors().textSecondary
+    Box(
+        modifier = modifier
+            .width(52.dp)
+            .height(32.dp)
+            .clip(CircleShape)
+            .background(track)
+            .toggleable(
+                value = checked,
+                interactionSource = null,
+                indication = null,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            )
+            .padding(3.dp),
+        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(CircleShape)
+                .background(thumb),
+        )
+    }
+}
 
 @Composable
 fun LifeCard(
@@ -219,21 +255,16 @@ fun SegmentedOptions(
     ) {
         options.forEachIndexed { index, label ->
             val selected = index == selectedIndex
-            val bg by animateColorAsState(
-                if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
-                animationSpec = tween(180), label = "segment-bg",
-            )
-            val fg by animateColorAsState(
-                if (selected) MaterialTheme.colorScheme.onSurface else lifeLogColors().textSecondary,
-                animationSpec = tween(180), label = "segment-fg",
-            )
+            // Deliberately instant: no ripple and no colour tween between states.
+            val bg = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent
+            val fg = if (selected) MaterialTheme.colorScheme.onSurface else lifeLogColors().textSecondary
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .height(36.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(bg)
-                    .clickable(role = Role.Tab) { onSelect(index) },
+                    .clickable(interactionSource = null, indication = null, role = Role.Tab) { onSelect(index) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)

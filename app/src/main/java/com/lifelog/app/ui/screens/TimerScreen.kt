@@ -9,6 +9,7 @@ import android.os.Build
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,7 +47,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
@@ -71,13 +72,15 @@ import com.lifelog.app.data.TimerMode
 import com.lifelog.app.ui.AppUiState
 import com.lifelog.app.ui.components.ActivityGlyph
 import com.lifelog.app.ui.components.inkOn
+import com.lifelog.app.ui.theme.Ink
+import com.lifelog.app.ui.theme.isLifeLogDarkTheme
 import com.lifelog.app.util.formatDuration
 import com.lifelog.app.util.formatTimer
-import java.time.Instant
-import java.time.ZoneId
 
-private val TimerBackgroundTop = Color(0xFF15241D)
-private val TimerBackgroundBottom = Color(0xFF0A0F0D)
+private val TimerDarkTop = Color(0xFF15241D)
+private val TimerDarkBottom = Color(0xFF0A0F0D)
+private val TimerLightTop = Color(0xFFFCF8F1)
+private val TimerLightBottom = Color(0xFFF0E6D6)
 private val TimerCream = Color(0xFFF4EFE5)
 
 @Composable
@@ -96,21 +99,26 @@ fun TimerScreen(
     var mode by rememberSaveable { mutableStateOf(TimerMode.STOPWATCH) }
     var countdownMinutes by rememberSaveable { mutableIntStateOf(25) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val darkTheme = isLifeLogDarkTheme()
 
     KeepScreenOn(enabled = ui.settings.keepScreenOn && timer != null)
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(TimerBackgroundTop, TimerBackgroundBottom))),
-    ) {
+    // The timer follows LifeLog's light/dark theme instead of being permanently dark.
+    val background = if (darkTheme) {
+        Brush.verticalGradient(listOf(TimerDarkTop, TimerDarkBottom))
+    } else {
+        Brush.verticalGradient(listOf(TimerLightTop, TimerLightBottom))
+    }
+    val foreground = if (darkTheme) TimerCream else Ink
+
+    Box(modifier = Modifier.fillMaxSize().background(background)) {
         if (activity == null) {
             Column(
                 modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text("找不到这个活动", style = MaterialTheme.typography.headlineMedium, color = TimerCream)
+                Text("找不到这个活动", style = MaterialTheme.typography.headlineMedium, color = foreground)
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = onBack, shape = CircleShape) { Text("返回") }
             }
@@ -118,12 +126,17 @@ fun TimerScreen(
         }
 
         val baseColor = Color(activity.color)
-        val accent = lerp(baseColor, Color.White, 0.16f)
+        val accent = if (darkTheme) lerp(baseColor, Color.White, 0.16f) else baseColor
+        val onAccent = inkOn(accent)
+        val secondary = if (darkTheme) TimerCream.copy(alpha = 0.58f) else Ink.copy(alpha = 0.56f)
+        val controlSurface = if (darkTheme) Color.White.copy(alpha = 0.07f) else MaterialTheme.colorScheme.surfaceContainerHigh
+        val roundButtonBackground = if (darkTheme) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surfaceContainerHigh
+        val ringTrack = if (darkTheme) Color.White.copy(alpha = 0.08f) else accent.copy(alpha = 0.16f)
+        val outlineColor = if (darkTheme) TimerCream.copy(alpha = 0.22f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+
         val now = ui.nowMs
         val elapsed = timer?.elapsedMs(now) ?: 0L
         val remaining = timer?.remainingMs(now)
-        val totalTarget = timer?.targetMs
-        val runningMode = timer?.mode ?: mode
         val ringRatio: Float = when {
             timer == null -> 1f
             timer.mode == TimerMode.COUNTDOWN -> if (timer.targetMs != null && timer.targetMs > 0) (elapsed.toFloat() / timer.targetMs.toFloat()).coerceIn(0f, 1f) else 0f
@@ -153,14 +166,20 @@ fun TimerScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                DarkRoundButton(icon = Icons.Outlined.ArrowBack, contentDescription = "返回", onClick = onBack)
+                TimerRoundButton(
+                    icon = Icons.Outlined.ArrowBack,
+                    contentDescription = "返回",
+                    onClick = onBack,
+                    background = roundButtonBackground,
+                    tint = foreground,
+                )
                 ActivityGlyph(activity.icon, activity.color, size = 38.dp, iconSize = 20.dp, solid = false)
                 Column(Modifier.weight(1f)) {
-                    Text(activity.name, style = MaterialTheme.typography.titleLarge, color = TimerCream, maxLines = 1)
+                    Text(activity.name, style = MaterialTheme.typography.titleLarge, color = foreground, maxLines = 1)
                     Text(
                         text = if (activity.hasGoal) "${activity.goalPeriod.shortLabel}${if (activity.goalKind == GoalKind.TARGET) "目标" else "上限"} ${formatDuration(activity.goalMinutes * 60_000L)}" else "专注计时",
                         style = MaterialTheme.typography.bodySmall,
-                        color = TimerCream.copy(alpha = 0.55f),
+                        color = secondary,
                     )
                 }
             }
@@ -170,6 +189,7 @@ fun TimerScreen(
                 TimerRing(
                     ratio = ringRatio,
                     accent = accent,
+                    track = ringTrack,
                     size = 286.dp,
                     stroke = 10.dp,
                     dim = timer?.paused == true,
@@ -182,19 +202,19 @@ fun TimerScreen(
                             else -> if (timer.paused) "正计时 · 已暂停" else "正计时"
                         },
                         style = MaterialTheme.typography.labelMedium,
-                        color = accent.copy(alpha = 0.92f),
+                        color = accent.copy(alpha = 0.95f),
                         letterSpacing = 1.2.sp,
                     )
                     Text(
                         text = primaryText,
                         style = MaterialTheme.typography.displayLarge.copy(fontSize = 58.sp, lineHeight = 62.sp),
-                        color = TimerCream,
+                        color = foreground,
                         maxLines = 1,
                     )
                     Text(
                         text = statusLine,
                         style = MaterialTheme.typography.bodySmall,
-                        color = TimerCream.copy(alpha = 0.58f),
+                        color = secondary,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                     )
@@ -209,6 +229,11 @@ fun TimerScreen(
                     countdownMinutes = countdownMinutes,
                     onCountdownMinutesChange = { countdownMinutes = it },
                     accent = accent,
+                    onAccent = onAccent,
+                    controlSurface = controlSurface,
+                    roundButtonBackground = roundButtonBackground,
+                    foreground = foreground,
+                    secondary = secondary,
                 )
                 Spacer(Modifier.height(18.dp))
                 Button(
@@ -222,7 +247,7 @@ fun TimerScreen(
                     },
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                     shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = inkOn(accent)),
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent),
                 ) {
                     Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(21.dp))
                     Spacer(Modifier.width(6.dp))
@@ -239,8 +264,11 @@ fun TimerScreen(
                         onClick = onFinish,
                         modifier = Modifier.height(56.dp),
                         shape = CircleShape,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, TimerCream.copy(alpha = 0.22f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = TimerCream, containerColor = Color.White.copy(alpha = 0.05f)),
+                        border = BorderStroke(1.dp, outlineColor),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = foreground,
+                            containerColor = if (darkTheme) Color.White.copy(alpha = 0.05f) else MaterialTheme.colorScheme.surface,
+                        ),
                     ) {
                         Icon(Icons.Outlined.Check, null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
@@ -250,7 +278,7 @@ fun TimerScreen(
                         onClick = if (timer.paused) onResume else onPause,
                         modifier = Modifier.weight(1f).height(56.dp),
                         shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = inkOn(accent)),
+                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent),
                     ) {
                         Icon(if (timer.paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause, null, modifier = Modifier.size(21.dp))
                         Spacer(Modifier.width(6.dp))
@@ -270,13 +298,18 @@ private fun IdleControls(
     countdownMinutes: Int,
     onCountdownMinutesChange: (Int) -> Unit,
     accent: Color,
+    onAccent: Color,
+    controlSurface: Color,
+    roundButtonBackground: Color,
+    foreground: Color,
+    secondary: Color,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
-                .background(Color.White.copy(alpha = 0.07f))
+                .background(controlSurface)
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -288,13 +321,13 @@ private fun IdleControls(
                         .height(40.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .background(if (selected) accent else Color.Transparent)
-                        .clickable { onModeChange(option) },
+                        .clickable(interactionSource = null, indication = null) { onModeChange(option) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = option.label,
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) inkOn(accent) else TimerCream.copy(alpha = 0.62f),
+                        color = if (selected) onAccent else foreground.copy(alpha = 0.62f),
                     )
                 }
             }
@@ -304,32 +337,33 @@ private fun IdleControls(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                DarkRoundButton(
+                TimerRoundButton(
                     icon = Icons.Outlined.Remove,
                     contentDescription = "减少五分钟",
                     onClick = { onCountdownMinutesChange((countdownMinutes - 5).coerceAtLeast(5)) },
-                    background = Color.White.copy(alpha = 0.08f),
+                    background = roundButtonBackground,
+                    tint = foreground,
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("$countdownMinutes 分钟", style = MaterialTheme.typography.titleLarge, color = TimerCream)
-                    Text("倒计时长度", style = MaterialTheme.typography.bodySmall, color = TimerCream.copy(alpha = 0.45f))
+                    Text("$countdownMinutes 分钟", style = MaterialTheme.typography.titleLarge, color = foreground)
+                    Text("倒计时长度", style = MaterialTheme.typography.bodySmall, color = secondary)
                 }
-                DarkRoundButton(
+                TimerRoundButton(
                     icon = Icons.Outlined.Add,
                     contentDescription = "增加五分钟",
                     onClick = { onCountdownMinutesChange((countdownMinutes + 5).coerceAtMost(180)) },
-                    background = Color.White.copy(alpha = 0.08f),
+                    background = roundButtonBackground,
+                    tint = foreground,
                 )
             }
         } else {
-            Text("不设终点，专注当下。", style = MaterialTheme.typography.bodySmall, color = TimerCream.copy(alpha = 0.45f))
+            Text("不设终点，专注当下。", style = MaterialTheme.typography.bodySmall, color = secondary)
         }
     }
 }
 
 @Composable
-private fun TimerRing(ratio: Float, accent: Color, size: Dp, stroke: Dp, dim: Boolean) {
-    val track = Color.White.copy(alpha = 0.08f)
+private fun TimerRing(ratio: Float, accent: Color, track: Color, size: Dp, stroke: Dp, dim: Boolean) {
     Canvas(modifier = Modifier.size(size)) {
         val strokePx = stroke.toPx()
         val inset = strokePx / 2f
@@ -364,11 +398,12 @@ private fun TimerRing(ratio: Float, accent: Color, size: Dp, stroke: Dp, dim: Bo
 }
 
 @Composable
-private fun DarkRoundButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun TimerRoundButton(
+    icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
-    background: Color = Color.White.copy(alpha = 0.08f),
+    background: Color,
+    tint: Color,
 ) {
     Surface(
         onClick = onClick,
@@ -377,7 +412,7 @@ private fun DarkRoundButton(
         color = background,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription, tint = TimerCream, modifier = Modifier.size(21.dp))
+            Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(21.dp))
         }
     }
 }

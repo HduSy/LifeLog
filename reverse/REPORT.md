@@ -147,7 +147,7 @@ LifeLog 有意把第一版收敛到：活动 / 图标 / 分类、目标（每日
   - release 包可安装、启动，且 debug -> release 升级后数据保留。
   - 以上验证使用模拟器测试数据，截图位于 `docs/screenshots/`。
 - 真机（小米 17 Pro，型号 25098PN5AC，Android 17 / SDK 37，1220×2656）安装：`dist/LifeLog-1.0.0.apk` 经 USB 安装成功；启动后验证了首页、个人活动预置数据、计时页、前台计时服务与常驻通知。第一轮安装返回 `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`，在开发者选项打开“USB安装”后重试成功。测试完成后已清除 App 数据并保持在前台的新手状态。
-- 真机自动化：`scripts/device_e2e.py` 通过 ADB + UIAutomator 驱动 release 包，11 / 11 步、139.2 秒通过（2026-12-31，Asia/Shanghai）。覆盖预置数据、计时开始、通知与前台服务、暂停 / 继续、返回首页结束并写入记录、手动补记 45 分钟、活动图标搜索、洞察、日历、设置、清理并回到干净首页。原始结果在 `docs/test-reports/xiaomi-device-e2e.json`，摘要见 `docs/test-reports/xiaomi-device-e2e.md`。
+- 真机自动化：`scripts/device_e2e.py` 通过 ADB + UIAutomator 驱动 release 包，11 / 11 步、148.2 秒通过（2026-12-31，Asia/Shanghai）。覆盖预置数据、计时开始、通知与前台服务、暂停 / 继续、返回首页结束并写入记录、手动补记 45 分钟、活动图标搜索、洞察、日历、设置、清理并回到干净首页。原始结果在 `docs/test-reports/xiaomi-device-e2e.json`，摘要见 `docs/test-reports/xiaomi-device-e2e.md`。
 
 ## 7. 限制与未验证项
 

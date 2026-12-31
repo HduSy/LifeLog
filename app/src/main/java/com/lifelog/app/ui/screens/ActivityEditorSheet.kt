@@ -44,7 +44,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -70,6 +69,7 @@ import com.lifelog.app.data.GoalKind
 import com.lifelog.app.data.GoalPeriod
 import com.lifelog.app.ui.AppUiState
 import com.lifelog.app.ui.components.ActivityGlyph
+import com.lifelog.app.ui.components.LifeSwitch
 import com.lifelog.app.ui.components.RoundIconButton
 import com.lifelog.app.ui.components.SegmentedOptions
 import com.lifelog.app.ui.components.colorOf
@@ -355,7 +355,7 @@ fun ActivityEditorSheet(
                             Text("归档活动", style = MaterialTheme.typography.titleSmall, color = lifeLogColors().textPrimary)
                             Text("归档后不再出现在今日，历史记录仍会保留。", style = MaterialTheme.typography.bodySmall, color = lifeLogColors().textSecondary)
                         }
-                        Switch(checked = archived, onCheckedChange = { archived = it })
+                        LifeSwitch(checked = archived, onCheckedChange = { archived = it })
                     }
                 }
             }

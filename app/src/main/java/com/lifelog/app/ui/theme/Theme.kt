@@ -163,7 +163,7 @@ private val LocalExtraColors = staticCompositionLocalOf {
 private val LocalLifeLogDark = staticCompositionLocalOf { false }
 
 @Composable
-fun LifeLogTheme(themeMode: ThemeModeOption, forceDarkBars: Boolean = false, content: @Composable () -> Unit) {
+fun LifeLogTheme(themeMode: ThemeModeOption, content: @Composable () -> Unit) {
     val dark = when (themeMode) {
         ThemeModeOption.SYSTEM -> isSystemInDarkTheme()
         ThemeModeOption.LIGHT -> false
@@ -199,8 +199,8 @@ fun LifeLogTheme(themeMode: ThemeModeOption, forceDarkBars: Boolean = false, con
         SideEffect {
             val activity = view.context.findActivity() ?: return@SideEffect
             val controller = WindowCompat.getInsetsController(activity.window, view)
-            controller.isAppearanceLightStatusBars = !dark && !forceDarkBars
-            controller.isAppearanceLightNavigationBars = !dark && !forceDarkBars
+            controller.isAppearanceLightStatusBars = !dark
+            controller.isAppearanceLightNavigationBars = !dark
         }
     }
 
@@ -216,6 +216,9 @@ fun LifeLogTheme(themeMode: ThemeModeOption, forceDarkBars: Boolean = false, con
 
 @Composable
 fun lifeLogColors(): LifeLogExtraColors = LocalExtraColors.current
+
+@Composable
+fun isLifeLogDarkTheme(): Boolean = LocalLifeLogDark.current
 
 /**
  * ModalBottomSheet lives in its own dialog window. The activity's status-bar

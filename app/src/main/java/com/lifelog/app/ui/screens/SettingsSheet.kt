@@ -34,7 +34,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -51,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.lifelog.app.BuildConfig
 import com.lifelog.app.data.AppSettings
 import com.lifelog.app.data.ThemeModeOption
+import com.lifelog.app.ui.components.LifeSwitch
 import com.lifelog.app.ui.components.RoundIconButton
 import com.lifelog.app.ui.components.SegmentedOptions
 import com.lifelog.app.ui.theme.lifeLogColors
@@ -255,6 +255,6 @@ private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onCheck
             Text(title, style = MaterialTheme.typography.titleSmall, color = lifeLogColors().textPrimary)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = lifeLogColors().textSecondary)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        LifeSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
